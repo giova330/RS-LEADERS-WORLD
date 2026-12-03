@@ -34,6 +34,7 @@ LOOKBACK = 250   # sesiones previas para el máximo de RS
 WINDOW = 10      # ventana de señal (sesiones completadas)
 HISTORY = 20     # sesiones del gráfico de rotación sectorial
 ADR_PERIOD = 14
+MIN_IND = 3      # mínimo de acciones para publicar una industria
 
 # Umbrales por defecto (en USD equivalentes). EEUU = los de la web original.
 PRESETS = {
@@ -109,8 +110,10 @@ FX_LIVE = {
 
 TV_URL = "https://scanner.tradingview.com/{market}/scan"
 TV_COLUMN_SETS = [
-    ["name", "description", "sector", "close", "average_volume_10d_calc",
+    ["name", "description", "sector", "industry", "close", "average_volume_10d_calc",
      "average_volume_30d_calc", "float_shares_outstanding_current", "type", "subtype"],
+    ["name", "description", "sector", "industry", "close", "average_volume_10d_calc",
+     "average_volume_30d_calc", "type", "subtype"],
     ["name", "description", "sector", "close", "average_volume_10d_calc",
      "average_volume_30d_calc", "type", "subtype"],
     ["name", "description", "close", "average_volume_10d_calc",
@@ -230,6 +233,7 @@ def build_universe(code, cfg, usd, floor):
             "t": f"{exch}:{d['name']}", "sym": d["name"], "ex": exch,
             "name": d.get("description") or d["name"],
             "sector": d.get("sector") or "Otros",
+            "industry": d.get("industry") or "Otros",
             "float": d.get("float_shares_outstanding_current"),
         }
     return uni, len(raw)
@@ -321,12 +325,98 @@ def analyze(df, bench):
     vol10 = float(df["Volume"].iloc[-10:].mean())
     value_local = float(df["Close"].iloc[-30:].mean() * df["Volume"].iloc[-30:].mean())
     rs_max = float(rs.iloc[-LOOKBACK:].max())
+    score = rs5 = rs20 = float("nan")
+    if len(rs) >= 253:
+        a = rs.iloc[-1]
+        score = float(0.4 * (a / rs.iloc[-64] - 1) + 0.2 * (a / rs.iloc[-127] - 1)
+                      + 0.2 * (a / rs.iloc[-190] - 1) + 0.2 * (a / rs.iloc[-253] - 1))
+        rs5 = float((a / rs.iloc[-6] - 1) * 100)
+        rs20 = float((a / rs.iloc[-21] - 1) * 100)
     return {
-        "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
+        "score": score, "rs5": rs5, "rs20": rs20,
+        "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
         "qualifies": qualifies, "ago": ago, "above": above,
         "rs": float(rs.iloc[-1]), "rs_ratio": float(rs.iloc[-1] / rs_max),
         "hist": flags.iloc[-HISTORY:].to_list(),
     }
+
+
+def add_ratings(stk):
+    """Rating 1-99 de cada acción: percentil de su score RS entre todas las acciones líquidas del país."""
+    if not stk:
+        return
+    sc = pd.Series({k: v["score"] for k, v in stk.items()})
+    rt = (sc.rank(pct=True) * 98 + 1).round().astype(int)
+    for k, v in stk.items():
+        v["rt"] = int(rt[k])
+
+
+def industry_table(closes, info, bench, qual, stk=None):
+    """Ranking de industrias por RS frente al benchmark.
+
+    Índice de industria = media igual ponderada de los retornos diarios de sus acciones.
+    Línea RS = índice de industria / benchmark.
+    Rating (1-99) = percentil del score ponderado IBD: 40% 3m + 20% 6m + 20% 9m + 20% 12m
+    del cambio de la línea RS, calculado para cada una de las últimas WINDOW sesiones.
+    """
+    if len(bench) < 252 + WINDOW + 2:
+        return []
+    groups = {}
+    for ysym in closes:
+        groups.setdefault(info[ysym]["industry"], []).append(ysym)
+
+    lines, scores = {}, {}
+    for ind, syms in groups.items():
+        if ind == "Otros" or len(syms) < MIN_IND:
+            continue
+        px = pd.concat([closes[x] for x in syms], axis=1)
+        ret = (px / px.shift(1) - 1).clip(-0.5, 1.0)
+        ew = ret.mean(axis=1, skipna=True).fillna(0.0)
+        rs = ((1 + ew).cumprod() / bench).astype(float)
+        if not np.isfinite(rs.iloc[-(252 + WINDOW):]).all():
+            continue
+        sc = []
+        for o in range(WINDOW):                      # o = 0 hoy, 9 hace 9 sesiones
+            a = rs.iloc[-1 - o]
+            sc.append(0.4 * (a / rs.iloc[-1 - o - 63] - 1) + 0.2 * (a / rs.iloc[-1 - o - 126] - 1)
+                      + 0.2 * (a / rs.iloc[-1 - o - 189] - 1) + 0.2 * (a / rs.iloc[-1 - o - 252] - 1))
+        lines[ind], scores[ind] = rs, sc
+    if not lines:
+        return []
+
+    sdf = pd.DataFrame(scores).T                       # industrias x offsets
+    rating = (sdf.rank(pct=True) * 98 + 1).round().astype(int)
+    stk = stk or {}
+    out = []
+    for ind, rs in lines.items():
+        base = float(rs.iloc[-253])
+        members = []
+        for x in groups[ind]:
+            v = stk.get(x)
+            if v is None:
+                continue
+            # [ticker TV, empresa, precio, rating 1-99, score x100, RS 5d %, RS 20d %, RS/máx 250, sesiones desde ruptura, vol $]
+            members.append([info[x]["t"], info[x]["name"], clean(v["price"], 4), v["rt"],
+                            clean(v["score"] * 100, 1), clean(v["rs5"], 2), clean(v["rs20"], 2),
+                            clean(v["rr"], 3), v["ago"], clean(v["value_usd"], 0)])
+        members.sort(key=lambda a: -(a[4] if a[4] is not None else -1e9))
+        rsn = rs / base * 100
+        sectors = [info[x]["sector"] for x in groups[ind]]
+        out.append({
+            "industry": ind,
+            "sector": max(set(sectors), key=sectors.count),
+            "n": len(groups[ind]),
+            "q": qual.get(ind, 0),
+            "rating": [int(rating.loc[ind, o]) for o in range(WINDOW - 1, -1, -1)],
+            "rs": [round(float(v), 2) for v in rsn.iloc[-WINDOW:]],
+            "spark": [round(float(v), 1) for v in rsn.iloc[-60:]],
+            "d1": round(float(rs.iloc[-1] / rs.iloc[-2] - 1) * 100, 2),
+            "d5": round(float(rs.iloc[-1] / rs.iloc[-6] - 1) * 100, 2),
+            "d20": round(float(rs.iloc[-1] / rs.iloc[-21] - 1) * 100, 2),
+            "m": members,
+        })
+    out.sort(key=lambda r: (-r["rating"][-1], -r["d20"]))
+    return out
 
 
 def clean(v, nd=4):
@@ -353,18 +443,23 @@ def run_country(code, cfg, usd, now_utc):
     prices = download(list(uni))
     log(f"  series válidas: {len(prices)}")
 
-    rows, sector_days = [], [dict() for _ in range(HISTORY)]
+    rows, sector_days, closes, stk = [], [dict() for _ in range(HISTORY)], {}, {}
     for ysym, df in prices.items():
         try:
             m = analyze(df, bench)
         except Exception as e:  # noqa: BLE001
             log(f"    {ysym}: {e}")
             continue
-        if m is None or math.isnan(m["adr"]):
+        if m is None:
             continue
         value_usd = m["value_local"] * usd
-        if (m["price"] < floor["price"] or m["adr"] < floor["adr"]
-                or m["vol10"] < floor["vol10"] or value_usd < floor["value_usd"]):
+        if m["price"] < floor["price"] or m["vol10"] < floor["vol10"] or value_usd < floor["value_usd"]:
+            continue
+        closes[ysym] = m["close"]          # las industrias usan todas las acciones líquidas
+        if math.isfinite(m["score"]):
+            stk[ysym] = {"price": m["price"], "value_usd": value_usd, "score": m["score"],
+                         "rs5": m["rs5"], "rs20": m["rs20"], "rr": m["rs_ratio"], "ago": m["ago"]}
+        if math.isnan(m["adr"]) or m["adr"] < floor["adr"]:
             continue
         info = uni[ysym]
         for i, ok in enumerate(m["hist"]):
@@ -378,6 +473,13 @@ def run_country(code, cfg, usd, now_utc):
                          "above": clean(m["above"], 2)})
     rows.sort(key=lambda r: (r["ago"], -(r["above"] or 0)))
 
+    qual = {}
+    for r in rows:
+        qual[r["industry"]] = qual.get(r["industry"], 0) + 1
+    add_ratings(stk)
+    industries = industry_table(closes, uni, bench, qual, stk)
+    ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-WINDOW:]]
+
     dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
     history = [{"date": d, "total": sum(sd.values()), "sectors": sd}
                for d, sd in zip(dates, sector_days)]
@@ -386,10 +488,11 @@ def run_country(code, cfg, usd, now_utc):
         "currency": cfg["cur"], "usd_per_unit": usd, "last_date": dates[-1],
         "generated_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), "universe": raw_n, "scanned": len(prices),
         "lookback": LOOKBACK, "window": WINDOW, "adr_period": ADR_PERIOD,
-        "defaults": defaults, "floor": floor,
+        "defaults": defaults, "floor": floor, "industry_count": len(industries),
     }
-    log(f"  -> {len(rows)} acciones califican · último día {dates[-1]}")
-    return {"meta": meta, "rows": rows, "history": history}
+    log(f"  -> {len(rows)} acciones califican · {len(industries)} industrias · último día {dates[-1]}")
+    return {"meta": meta, "rows": rows, "history": history,
+            "industry_dates": ind_dates, "industries": industries}
 
 
 def main():

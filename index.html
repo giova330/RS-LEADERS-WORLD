@@ -81,11 +81,42 @@ td.name{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 td.sec{max-width:200px;overflow:hidden;text-overflow:ellipsis;color:#b7c4d8}
 .tk{font-weight:600}
 .ex{color:var(--muted);font-size:12px;margin-left:6px;font-weight:400}
-.pos{color:var(--pos)} .warn{color:var(--warn)}
+.pos{color:var(--pos)} .warn{color:var(--warn)} .neg{color:var(--neg)}
 .empty{padding:36px 20px;text-align:center;color:var(--muted)}
 .empty strong{display:block;color:var(--text);margin-bottom:4px;font-size:16px}
 code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13px}
 
+.ind-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0 12px}
+.ind-tools .f{display:flex;flex-direction:column;gap:4px;min-width:160px;flex:1 1 180px}
+.ind-tools label{font-size:12.5px;color:var(--muted)}
+.seg-ctl{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg-ctl button{background:var(--surface);color:var(--muted);border:0;padding:9px 14px;font:inherit;cursor:pointer}
+.seg-ctl button[aria-pressed=true]{background:var(--surface-2);color:var(--text);font-weight:600}
+.ind-wrap{max-height:640px;overflow:auto}
+.ind-wrap thead th{z-index:2}
+td.num,th.num{text-align:right}
+td.hm{padding:0;text-align:center;min-width:44px}
+td.hm span{display:block;padding:9px 4px;font-size:13px}
+.indbtn{background:none;border:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;padding:0;text-align:left}
+.indbtn:hover{text-decoration:underline}
+.rk{font-weight:700;font-size:15px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--accent);border-radius:999px;padding:3px 6px 3px 12px;font-size:13px}
+.pill button{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;font-size:16px;line-height:1;padding:0 6px}
+.pill button:hover{color:var(--text)}
+svg.spark{display:block}
+.caret{display:inline-block;width:14px;color:var(--muted);font-size:12px}
+tr.open>td{background:#142033}
+tr.detail>td{padding:0;background:#0e1626;border-bottom:1px solid var(--line)}
+.dwrap{padding:12px 16px 16px 40px}
+.dhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dhead strong{font-size:14px}
+.dtbl{width:100%;font-size:13.5px}
+.dtbl th{position:static;cursor:default;background:transparent;border-bottom:1px solid var(--line);font-weight:600;color:var(--muted);font-size:12.5px}
+.dtbl td{border-bottom:1px solid var(--line-soft);padding:6px 12px}
+.dtbl tr:last-child td{border-bottom:0}
+.dtbl td.name{max-width:300px}
+.rt{display:inline-block;min-width:34px;text-align:center;padding:2px 6px;border-radius:5px;font-weight:700}
+button.btn.sm{padding:5px 11px;font-size:13px}
 .notes p{color:#b7c4d8;max-width:92ch;margin-bottom:10px}
 .foot{margin-top:28px;font-size:13px;color:var(--muted);max-width:92ch}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--accent);color:var(--text);padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s}
@@ -130,6 +161,24 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
     <div class="legend" id="legend"></div>
   </section>
 
+  <section class="panel" id="ind-sec" aria-labelledby="h-ind">
+    <h2 id="h-ind">Industrias por fuerza relativa</h2>
+    <p class="muted" id="ind-lede">Todas las industrias del mercado ordenadas por su RS frente al índice de referencia.</p>
+    <div class="ind-tools">
+      <div class="f"><label for="i-q">Buscar industria</label><input id="i-q" type="search" placeholder="Ej. Semiconductors" autocomplete="off"></div>
+      <div class="f"><label for="i-sec">Sector</label><select id="i-sec"><option value="">Todos</option></select></div>
+      <div class="f" style="flex:0 0 auto"><label id="l-view">Mostrar últimas sesiones</label>
+        <div class="seg-ctl" role="group" aria-labelledby="l-view">
+          <button type="button" id="v-rating" aria-pressed="true">Rating RS (1-99)</button>
+          <button type="button" id="v-line" aria-pressed="false">Línea RS (base 100)</button>
+        </div></div>
+    </div>
+    <div class="tablewrap ind-wrap">
+      <table id="itbl"><thead><tr id="ithead"></tr></thead><tbody id="itbody"></tbody></table>
+      <div class="empty" id="iempty" hidden></div>
+    </div>
+  </section>
+
   <section aria-labelledby="h-rs">
     <h2 id="h-rs">Líderes de fuerza relativa</h2>
     <p class="muted">Acciones a vigilar por posibles entradas en retroceso. Pulsa el título de una columna para ordenar.</p>
@@ -143,6 +192,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
       <div class="asof" id="asof">Datos a: sin cargar</div>
     </div>
 
+    <div id="indpill" style="margin-bottom:12px" hidden></div>
     <div class="filters">
       <div class="f"><label for="f-q">Buscar</label><input id="f-q" type="search" placeholder="Ticker o empresa" autocomplete="off"></div>
       <div class="f"><label for="f-sec">Sector</label><select id="f-sec"><option value="">Todos</option></select></div>
@@ -207,6 +257,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
     {k:"t",        label:"Ticker",              type:"str"},
     {k:"name",     label:"Empresa",             type:"str"},
     {k:"sector",   label:"Sector",              type:"str"},
+    {k:"industry", label:"Industria",           type:"str"},
     {k:"float",    label:"Float",               type:"num", r:1},
     {k:"price",    label:"Precio",              type:"num", r:1},
     {k:"adr",      label:"ADR%",                type:"num", r:1},
@@ -222,7 +273,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
   const nf0 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:0});
   const nf2 = new Intl.NumberFormat("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 
-  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", q:"", f:{price:0, value:0, vol:0, adr:0}};
+  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", q:"", iq:"", isec:"", iview:"rating", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
 
   // ---------- formato ----------
   function fmtBig(v){
@@ -280,7 +331,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
       renderMissing(c);
       return;
     }
-    state.sector = ""; state.q = ""; $("f-q").value = "";
+    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set();
     resetFilters();
     renderAll();
   }
@@ -310,6 +361,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
     const q = state.q.trim().toLowerCase(), f = state.f;
     const rows = state.data.rows.filter(r =>
       (!state.sector || r.sector === state.sector) &&
+      (!state.industry || r.industry === state.industry) &&
       (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) &&
       (r.price ?? 0) >= f.price && (r.value_usd ?? 0) >= f.value*1e6 &&
       (r.vol10 ?? 0) >= f.vol && (r.adr ?? 0) >= f.adr);
@@ -336,7 +388,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
     $("st-bench").textContent = meta.benchmark_name;
     $("st-bench-s").textContent = `Ticker ${meta.benchmark} · ${meta.currency}`;
     $("asof").textContent = "Datos a: " + new Date(meta.generated_at).toLocaleString("es-ES", {dateStyle:"medium", timeStyle:"short"});
-    renderSectors(); renderHead(); renderBody(); renderNotes();
+    renderSectors(); renderIndustries(); renderHead(); renderBody(); renderNotes();
   }
 
   function sectorOrder(){
@@ -372,6 +424,9 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
 
   function renderBody(){
     const rows = visibleRows(), m = state.data.meta;
+    const pill = $("indpill");
+    if (state.industry) { pill.hidden = false; pill.innerHTML = `<span class="pill">Industria: ${esc(state.industry)} <button type="button" id="pill-x" aria-label="Quitar filtro de industria">×</button></span>`; }
+    else { pill.hidden = true; pill.innerHTML = ""; }
     $("st-count").textContent = nf0.format(rows.length);
     $("legend").querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === state.sector)));
     const e = $("empty");
@@ -390,6 +445,7 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
         <td><a class="tk" href="${url}" target="_blank" rel="noopener">${esc(r.sym)}</a>${m.code === "us" ? "" : `<span class="ex">${esc(r.ex)}</span>`}</td>
         <td class="name" title="${esc(r.name)}">${esc(r.name)}</td>
         <td class="sec" title="${esc(r.sector)}">${esc(r.sector)}</td>
+        <td class="sec" title="${esc(r.industry)}">${esc(r.industry || "—")}</td>
         <td class="r">${r.float == null ? "—" : fmtBig(r.float)}</td>
         <td class="r">${fmtPrice(r.price)}</td>
         <td class="r">${fmtPct(r.adr)}</td>
@@ -409,17 +465,141 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
       <p><strong>RS</strong> = cierre diario de la acción ÷ cierre diario de ${esc(m.benchmark_name)} (${esc(m.benchmark)}).</p>
       <p>Una acción califica cuando su RS es estrictamente mayor que el valor más alto de RS de las ${m.lookback} sesiones de mercado anteriores. La sesión actual se excluye de esa comparación. Aparece en la lista si tuvo al menos una ruptura en las últimas ${m.window} sesiones completadas. Esto identifica líderes de fuerza relativa a vigilar; no es una señal de entrada.</p>
       <p>Filtros por defecto de este país: precio superior a ${loc(d.price)}; volumen medio en dólares (30 días) superior a ${fmtUsd(d.value_usd)} equivalentes; volumen medio de ${fmtBig(d.vol10)} acciones en 10 días; ADR% de ${m.adr_period} periodos superior a ${d.adr}%. Puedes rebajarlos en los campos de filtro hasta ${loc(f.price)}, ${fmtUsd(f.value_usd)}, ${fmtBig(f.vol10)} acciones y ${f.adr}% de ADR; por debajo de eso el escáner ya no guarda la acción. El volumen en dólares se calcula como la media simple de 30 días del cierre multiplicada por la media de 30 días del volumen, convertida con 1 ${esc(m.currency)} ≈ ${m.usd_per_unit.toPrecision(3)} USD.</p>
+      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. Las columnas de fechas muestran el rating, o la línea RS con base 100 hace 252 sesiones, de las últimas ${m.window} sesiones. «En lista RS» cuenta las acciones de esa industria que hoy están en la lista de líderes. Al pulsar una industria se despliegan sus acciones ordenadas por RS: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «RS 5 d» y «RS 20 d» son el cambio de esa línea en 5 y 20 sesiones; «Ruptura RS» indica si la acción está en la lista de líderes y hace cuántas sesiones rompió su máximo de RS.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
     $("coverage").innerHTML = `
       <p>El universo (acciones comunes y certificados de depósito) sale del screener público de TradingView para el mercado de ${esc(m.name)}: ${nf0.format(m.universe)} valores tras el filtro de precio y volumen mínimos, de los que ${nf0.format(m.scanned)} tenían serie histórica utilizable. Los cierres diarios de las acciones y del benchmark vienen de Yahoo Finance mediante yfinance, ajustados por splits y dividendos, y se alinean con las fechas exactas del benchmark antes de calcular la RS. Son interfaces públicas, no un servicio institucional de datos de mercado. Las acciones recién cotizadas sin historial suficiente no pueden calificar. Usa la lista para encontrar candidatos y valora después retrocesos a soportes o medias móviles, acción del precio, volumen y relación riesgo/beneficio en el gráfico antes de plantear una entrada.</p>`;
+  }
+
+
+  // ---------- industrias ----------
+  const ICOLS = [
+    {k:"rank",     label:"#",            num:1},
+    {k:"industry", label:"Industria",    str:1},
+    {k:"sector",   label:"Sector",       str:1},
+    {k:"n",        label:"Acciones",     num:1},
+    {k:"q",        label:"En lista RS",  num:1},
+    {k:"rating",   label:"Rating hoy",   num:1},
+    {k:"__days__"},
+    {k:"d1",       label:"1 d",          num:1},
+    {k:"d5",       label:"5 d",          num:1},
+    {k:"d20",      label:"20 d",         num:1},
+    {k:"__spark__",label:"Tendencia 60 s"}
+  ];
+  function ratingBg(v){
+    if (v >= 90) return "rgba(61,220,151,.38)";
+    if (v >= 70) return "rgba(61,220,151,.20)";
+    if (v >= 40) return "transparent";
+    if (v >= 20) return "rgba(255,122,138,.16)";
+    return "rgba(255,122,138,.32)";
+  }
+  const sgn = v => (v > 0 ? "+" : "") + nf2.format(v) + "%";
+  const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+  function spark(a){
+    if (!a || a.length < 2) return "";
+    const w = 96, h = 26, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
+    const pts = a.map((v, i) => `${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-mn)/rg*(h-4)).toFixed(1)}`).join(" ");
+    const up = a[a.length-1] >= a[0];
+    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${up ? "#3ddc97" : "#ff7a8a"}" stroke-width="1.6" points="${pts}"/></svg>`;
+  }
+  function industryRows(){
+    const all = (state.data.industries || []).map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1]}));
+    const q = state.iq.trim().toLowerCase();
+    const rows = all.filter(r => (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
+    const k = state.iSortKey, dir = state.iSortDir;
+    rows.sort((a, b) => {
+      const x = k === "rank" ? a._rank : a[k], y = k === "rank" ? b._rank : b[k];
+      const c = (typeof x === "string") ? x.localeCompare(y, "es") : (x - y);
+      return (c * dir) || (a._rank - b._rank);
+    });
+    return rows;
+  }
+  function membersHtml(r, colspan){
+    const m = (r.m || []).slice().sort((a, b) => (b[4] ?? -1e9) - (a[4] ?? -1e9));
+    const us = state.data.meta.code === "us";
+    const body = m.map((a, i) => {
+      const [t, name, price, rt, sc, d5, d20, rr, ago, val] = a;
+      const [ex, sym] = t.includes(":") ? t.split(":") : ["", t];
+      const url = "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(t);
+      const brk = ago == null ? `<span class="muted">—</span>` : ago === 0 ? `<span class="pos">hoy</span>` : `hace ${ago} s`;
+      const rrTxt = rr == null ? "—" : `<span class="${rr >= 0.995 ? "pos" : rr < 0.95 ? "warn" : ""}">${nf2.format(rr*100)}%</span>`;
+      return `<tr>
+        <td class="num muted">${i + 1}</td>
+        <td><a class="tk" href="${url}" target="_blank" rel="noopener" title="Abrir gráfico en TradingView">${esc(sym)}</a>${us ? "" : `<span class="ex">${esc(ex)}</span>`}</td>
+        <td class="name" title="${esc(name)}">${esc(name)}</td>
+        <td class="num">${fmtPrice(price)}</td>
+        <td class="num"><span class="rt" style="background:${ratingBg(rt)}">${rt}</span></td>
+        <td class="num ${cls(d5 ?? 0)}">${d5 == null ? "—" : sgn(d5)}</td>
+        <td class="num ${cls(d20 ?? 0)}">${d20 == null ? "—" : sgn(d20)}</td>
+        <td class="num">${rrTxt}</td>
+        <td class="num">${brk}</td>
+        <td class="num">${fmtUsd(val)}</td>
+      </tr>`;
+    }).join("");
+    return `<tr class="detail"><td colspan="${colspan}"><div class="dwrap">
+      <div class="dhead"><strong>${esc(r.industry)} · ${m.length} acciones ordenadas por RS dentro de la industria</strong>
+        <button type="button" class="btn sm filt-btn" data-ind="${esc(r.industry)}">Filtrar la lista de líderes por esta industria</button></div>
+      <div style="overflow-x:auto"><table class="dtbl"><thead><tr>
+        <th class="num">#</th><th>Ticker</th><th>Empresa</th><th class="num">Precio</th><th class="num">Rating RS</th>
+        <th class="num">RS 5 d</th><th class="num">RS 20 d</th><th class="num">RS vs máx. 250s</th><th class="num">Ruptura RS</th><th class="num">Vol. medio $</th>
+      </tr></thead><tbody>${body || `<tr><td colspan="10" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
+    </div></td></tr>`;
+  }
+  function renderIndustries(){
+    const d = state.data, m = d.meta, sec = $("ind-sec");
+    const inds = d.industries || [];
+    $("ind-lede").textContent = `Industrias de ${m.name} ordenadas por su fuerza relativa frente a ${m.benchmark_name}. Rating 99 = la mejor; 1 = la peor.`;
+    if (!inds.length) {
+      $("ithead").innerHTML = ""; $("itbody").innerHTML = "";
+      const e = $("iempty"); e.hidden = false;
+      e.innerHTML = `<strong>Sin datos de industrias</strong>Este archivo de datos es anterior a esta función. Vuelve a ejecutar el escáner de este país en GitHub Actions (<code>Run workflow</code>).`;
+      return;
+    }
+    $("iempty").hidden = true;
+    const secs = [...new Set(inds.map(r => r.sector))].sort((a, b) => a.localeCompare(b, "es"));
+    $("i-sec").innerHTML = `<option value="">Todos</option>` + secs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    $("i-sec").value = state.isec;
+    $("v-rating").setAttribute("aria-pressed", String(state.iview === "rating"));
+    $("v-line").setAttribute("aria-pressed", String(state.iview === "line"));
+    const days = (d.industry_dates || []).map(fmtDate);
+    $("ithead").innerHTML = ICOLS.map(c => {
+      if (c.k === "__days__") return days.map(x => `<th class="num" style="cursor:default" scope="col">${x}</th>`).join("");
+      if (c.k === "__spark__") return `<th scope="col" style="cursor:default">${c.label}</th>`;
+      const on = state.iSortKey === c.k;
+      return `<th class="${c.num ? "num" : ""}" data-k="${c.k}" scope="col" tabindex="0" aria-sort="${on ? (state.iSortDir === 1 ? "ascending" : "descending") : "none"}">${esc(c.label)} <span class="ar">${on ? (state.iSortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
+    }).join("");
+    const rows = industryRows();
+    const ncols = ICOLS.length - 1 + days.length;
+    $("itbody").innerHTML = rows.map(r => {
+      const isOpen = state.open.has(r.industry);
+      const cells = r.ratings.map((v, i) => {
+        if (state.iview === "rating") return `<td class="hm"><span style="background:${ratingBg(v)}">${v}</span></td>`;
+        const val = r.rs[i], prev = i ? r.rs[i-1] : val, ch = val - prev;
+        return `<td class="hm"><span class="${i ? cls(ch) : ""}">${nf2.format(val)}</span></td>`;
+      }).join("");
+      return `<tr class="${isOpen ? "open" : ""}">
+        <td class="num muted">${r._rank}</td>
+        <td><button type="button" class="indbtn" data-ind="${esc(r.industry)}" aria-expanded="${isOpen}" title="Pulsa para ver las acciones de esta industria"><span class="caret">${isOpen ? "▾" : "▸"}</span>${esc(r.industry)}</button></td>
+        <td class="sec" title="${esc(r.sector)}">${esc(r.sector)}</td>
+        <td class="num">${r.n}</td>
+        <td class="num">${r.q ? `<span class="pos">${r.q}</span>` : `<span class="muted">0</span>`}</td>
+        <td class="num"><span class="rk">${r.rating}</span></td>
+        ${cells}
+        <td class="num ${cls(r.d1)}">${sgn(r.d1)}</td>
+        <td class="num ${cls(r.d5)}">${sgn(r.d5)}</td>
+        <td class="num ${cls(r.d20)}">${sgn(r.d20)}</td>
+        <td>${spark(r.spark)}</td>
+      </tr>${isOpen ? membersHtml(r, ncols) : ""}`;
+    }).join("");
+    if (!rows.length) { $("itbody").innerHTML = `<tr><td colspan="${ICOLS.length + days.length}" class="empty">Ninguna industria coincide con la búsqueda.</td></tr>`; }
   }
 
   // ---------- acciones ----------
   function csvCell(v){ v = v == null ? "" : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
   function downloadCsv(){
     const rows = visibleRows(), m = state.data.meta;
-    const head = ["ticker","empresa","sector","float","precio_"+m.currency,"adr_pct","acc_medias_10d","vol_medio_usd_30d","sesiones_atras","rs_vs_max_250","sobre_max_previo_pct"];
-    const lines = [head.join(",")].concat(rows.map(r => [r.t, r.name, r.sector, r.float, r.price, r.adr, r.vol10, r.value_usd, r.ago, r.rs_ratio, r.above].map(csvCell).join(",")));
+    const head = ["ticker","empresa","sector","industria","float","precio_"+m.currency,"adr_pct","acc_medias_10d","vol_medio_usd_30d","sesiones_atras","rs_vs_max_250","sobre_max_previo_pct"];
+    const lines = [head.join(",")].concat(rows.map(r => [r.t, r.name, r.sector, r.industry, r.float, r.price, r.adr, r.vol10, r.value_usd, r.ago, r.rs_ratio, r.above].map(csvCell).join(",")));
     const blob = new Blob(["\ufeff" + lines.join("\n")], {type:"text/csv;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `rs-leaders-${state.code}-${m.last_date}.csv`;
@@ -453,11 +633,36 @@ code{background:var(--surface-2);padding:1px 6px;border-radius:4px;font-size:13p
       state.sector = state.sector === b.dataset.s ? "" : b.dataset.s;
       $("f-sec").value = state.sector; renderBody();
     });
+    $("ithead").addEventListener("click", e => {
+      const th = e.target.closest("th[data-k]"); if (!th) return;
+      const k = th.dataset.k;
+      if (state.iSortKey === k) state.iSortDir *= -1;
+      else { state.iSortKey = k; state.iSortDir = (k === "industry" || k === "sector" || k === "rank") ? 1 : -1; }
+      renderIndustries();
+    });
+    $("ithead").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); } });
+    $("itbody").addEventListener("click", e => {
+      const f = e.target.closest(".filt-btn");
+      if (f) {
+        state.industry = f.dataset.ind; renderBody();
+        $("h-rs").scrollIntoView({behavior:"smooth", block:"start"});
+        return;
+      }
+      const b = e.target.closest(".indbtn"); if (!b) return;
+      const k = b.dataset.ind;
+      if (state.open.has(k)) state.open.delete(k); else state.open.add(k);
+      renderIndustries();
+    });
+    $("indpill").addEventListener("click", e => { if (e.target.closest("#pill-x")) { state.industry = ""; renderBody(); } });
+    $("i-q").addEventListener("input", e => { state.iq = e.target.value; renderIndustries(); });
+    $("i-sec").addEventListener("change", e => { state.isec = e.target.value; renderIndustries(); });
+    $("v-rating").addEventListener("click", () => { state.iview = "rating"; renderIndustries(); });
+    $("v-line").addEventListener("click", () => { state.iview = "line"; renderIndustries(); });
     $("f-sec").addEventListener("change", e => { state.sector = e.target.value; renderBody(); });
     $("f-q").addEventListener("input", e => { state.q = e.target.value; renderBody(); });
     const num = (id, key) => $(id).addEventListener("input", e => { state.f[key] = parseFloat(e.target.value) || 0; renderBody(); });
     num("f-price", "price"); num("f-value", "value"); num("f-vol", "vol"); num("f-adr", "adr");
-    $("b-reset").addEventListener("click", () => { state.sector = ""; state.q = ""; $("f-q").value = ""; $("f-sec").value = ""; resetFilters(); renderBody(); });
+    $("b-reset").addEventListener("click", () => { state.industry = ""; state.sector = ""; state.q = ""; $("f-q").value = ""; $("f-sec").value = ""; resetFilters(); renderBody(); });
     $("b-copy").addEventListener("click", () => state.data && copyTickers());
     $("b-csv").addEventListener("click", () => state.data && downloadCsv());
     $("b-refresh").addEventListener("click", async () => { await loadCountry(state.code, true); if (state.data) toast("Datos actualizados"); });
