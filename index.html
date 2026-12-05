@@ -117,6 +117,12 @@ tr.detail>td{padding:0;background:#0e1626;border-bottom:1px solid var(--line)}
 .dtbl td.name{max-width:300px}
 .rt{display:inline-block;min-width:34px;text-align:center;padding:2px 6px;border-radius:5px;font-weight:700}
 button.btn.sm{padding:5px 11px;font-size:13px}
+.dots-legend{font-size:13px;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center}
+.ldot{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 7px 0 0}
+.dots-legend .ldot:not(:first-child){margin-left:18px}
+.ldot.dark{background:#2563d8;border:1px solid #cfe3ff}
+.ldot.both{background:#9fd8ff;border:3px solid #2563d8;width:13px;height:13px;box-sizing:border-box}
+.pc{display:flex;align-items:center;gap:8px;font-size:13px}
 .notes p{color:#b7c4d8;max-width:92ch;margin-bottom:10px}
 .foot{margin-top:28px;font-size:13px;color:var(--muted);max-width:92ch}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--accent);color:var(--text);padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s}
@@ -167,12 +173,8 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     <div class="ind-tools">
       <div class="f"><label for="i-q">Buscar industria</label><input id="i-q" type="search" placeholder="Ej. Semiconductors" autocomplete="off"></div>
       <div class="f"><label for="i-sec">Sector</label><select id="i-sec"><option value="">Todos</option></select></div>
-      <div class="f" style="flex:0 0 auto"><label id="l-view">Mostrar últimas sesiones</label>
-        <div class="seg-ctl" role="group" aria-labelledby="l-view">
-          <button type="button" id="v-rating" aria-pressed="true">Rating RS (1-99)</button>
-          <button type="button" id="v-line" aria-pressed="false">Línea RS (base 100)</button>
-        </div></div>
     </div>
+    <p class="dots-legend muted"><span class="ldot" style="background:#9fd8ff"></span>Nuevo máximo de RS de la industria (250 sesiones)<span class="ldot dark"></span>Nuevo máximo de precio de la industria (250 sesiones)<span class="ldot both"></span>Ambos a la vez</p>
     <div class="tablewrap ind-wrap">
       <table id="itbl"><thead><tr id="ithead"></tr></thead><tbody id="itbody"></tbody></table>
       <div class="empty" id="iempty" hidden></div>
@@ -273,7 +275,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
   const nf0 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:0});
   const nf2 = new Intl.NumberFormat("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 
-  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", q:"", iq:"", isec:"", iview:"rating", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
+  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
 
   // ---------- formato ----------
   function fmtBig(v){
@@ -465,7 +467,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
       <p><strong>RS</strong> = cierre diario de la acción ÷ cierre diario de ${esc(m.benchmark_name)} (${esc(m.benchmark)}).</p>
       <p>Una acción califica cuando su RS es estrictamente mayor que el valor más alto de RS de las ${m.lookback} sesiones de mercado anteriores. La sesión actual se excluye de esa comparación. Aparece en la lista si tuvo al menos una ruptura en las últimas ${m.window} sesiones completadas. Esto identifica líderes de fuerza relativa a vigilar; no es una señal de entrada.</p>
       <p>Filtros por defecto de este país: precio superior a ${loc(d.price)}; volumen medio en dólares (30 días) superior a ${fmtUsd(d.value_usd)} equivalentes; volumen medio de ${fmtBig(d.vol10)} acciones en 10 días; ADR% de ${m.adr_period} periodos superior a ${d.adr}%. Puedes rebajarlos en los campos de filtro hasta ${loc(f.price)}, ${fmtUsd(f.value_usd)}, ${fmtBig(f.vol10)} acciones y ${f.adr}% de ADR; por debajo de eso el escáner ya no guarda la acción. El volumen en dólares se calcula como la media simple de 30 días del cierre multiplicada por la media de 30 días del volumen, convertida con 1 ${esc(m.currency)} ≈ ${m.usd_per_unit.toPrecision(3)} USD.</p>
-      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. Las columnas de fechas muestran el rating, o la línea RS con base 100 hace 252 sesiones, de las últimas ${m.window} sesiones. «En lista RS» cuenta las acciones de esa industria que hoy están en la lista de líderes. Al pulsar una industria se despliegan sus acciones ordenadas por RS: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «RS 5 d» y «RS 20 d» son el cambio de esa línea en 5 y 20 sesiones; «Ruptura RS» indica si la acción está en la lista de líderes y hace cuántas sesiones rompió su máximo de RS.</p>
+      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 10 s» muestra el rating de las últimas ${m.window} sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. «Precio · 10 s» es el cambio de ese índice igual ponderado en esas sesiones, y «Tendencia 60 s» es su línea RS en 60 sesiones. «En lista RS5» y «En lista RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en las últimas 5 y en las últimas 10 sesiones; la segunda incluye siempre a la primera. Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «RS 5 d» y «RS 20 d» son el cambio de esa línea en 5 y 20 sesiones; «Ruptura RS» indica si la acción está en la lista de líderes y hace cuántas sesiones rompió su máximo de RS.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
     $("coverage").innerHTML = `
       <p>El universo (acciones comunes y certificados de depósito) sale del screener público de TradingView para el mercado de ${esc(m.name)}: ${nf0.format(m.universe)} valores tras el filtro de precio y volumen mínimos, de los que ${nf0.format(m.scanned)} tenían serie histórica utilizable. Los cierres diarios de las acciones y del benchmark vienen de Yahoo Finance mediante yfinance, ajustados por splits y dividendos, y se alinean con las fechas exactas del benchmark antes de calcular la RS. Son interfaces públicas, no un servicio institucional de datos de mercado. Las acciones recién cotizadas sin historial suficiente no pueden calificar. Usa la lista para encontrar candidatos y valora después retrocesos a soportes o medias móviles, acción del precio, volumen y relación riesgo/beneficio en el gráfico antes de plantear una entrada.</p>`;
@@ -478,13 +480,15 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     {k:"industry", label:"Industria",    str:1},
     {k:"sector",   label:"Sector",       str:1},
     {k:"n",        label:"Acciones",     num:1},
-    {k:"q",        label:"En lista RS",  num:1},
-    {k:"rating",   label:"Rating hoy",   num:1},
-    {k:"__days__"},
+    {k:"q5",       label:"En lista RS5",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 5 sesiones."},
+    {k:"q10",      label:"En lista RS10", num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 10 sesiones."},
+    {k:"rating",   label:"Rating hoy",   num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre todas las industrias."},
+    {k:"__rchart__", label:"Rating · 10 s", tip:"Evolución del rating de la industria en las últimas 10 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio."},
+    {k:"__pchart__", label:"Precio · 10 s", tip:"Variación del precio (índice igual ponderado de la industria) en las últimas 10 sesiones."},
     {k:"d1",       label:"1 d",          num:1},
     {k:"d5",       label:"5 d",          num:1},
     {k:"d20",      label:"20 d",         num:1},
-    {k:"__spark__",label:"Tendencia 60 s"}
+    {k:"__spark__",label:"Tendencia 60 s", tip:"Línea RS de la industria (su precio ÷ el índice de referencia) en 60 sesiones. Verde: sube, la industria supera al mercado. Rojo: baja."}
   ];
   function ratingBg(v){
     if (v >= 90) return "rgba(61,220,151,.38)";
@@ -495,6 +499,34 @@ button.btn.sm{padding:5px 11px;font-size:13px}
   }
   const sgn = v => (v > 0 ? "+" : "") + nf2.format(v) + "%";
   const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+  const C_RS = "#9fd8ff", C_PX = "#2563d8";
+  function ratingChart(r){
+    const a = r.ratings, n = a.length;
+    if (n < 2) return "";
+    const w = 124, h = 36, pad = 8;
+    let mn = Math.min(...a), mx = Math.max(...a);
+    if (mx - mn < 8) { const c = (mx + mn) / 2; mn = c - 4; mx = c + 4; }
+    const X = i => pad + i / (n - 1) * (w - 2 * pad), Y = v => h - pad - (v - mn) / (mx - mn) * (h - 2 * pad);
+    const pts = a.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+    const dates = (state.data.industry_dates || []).map(fmtDate);
+    const dots = a.map((v, i) => {
+      const hr = r.hr && r.hr[i], hp = r.hp && r.hp[i];
+      if (!hr && !hp) return "";
+      const x = X(i).toFixed(1), y = Y(v).toFixed(1);
+      const tip = [hr ? "nuevo máximo de RS" : "", hp ? "nuevo máximo de precio" : ""].filter(Boolean).join(" y ");
+      return `<g>${hp ? `<circle cx="${x}" cy="${y}" r="4.6" fill="${C_PX}" stroke="#cfe3ff" stroke-width="1"/>` : ""}${hr ? `<circle cx="${x}" cy="${y}" r="${hp ? 2.1 : 3.6}" fill="${C_RS}"/>` : ""}<title>${esc(dates[i] || "")}: ${tip}</title></g>`;
+    }).join("");
+    const label = a.map((v, i) => `${dates[i] || i + 1}: ${v}`).join(" · ");
+    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Evolución del rating en las últimas ${n} sesiones"><title>${esc(label)}</title><polyline fill="none" stroke="#8a9bb5" stroke-width="1.6" stroke-linejoin="round" points="${pts}"/>${dots}</svg>`;
+  }
+  function priceChart(r){
+    const a = r.px;
+    if (!a || a.length < 2) return `<span class="muted">—</span>`;
+    const w = 84, h = 30, pad = 3, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
+    const pts = a.map((v, i) => `${(pad + i / (a.length - 1) * (w - 2 * pad)).toFixed(1)},${(h - pad - (v - mn) / rg * (h - 2 * pad)).toFixed(1)}`).join(" ");
+    const chg = a[a.length - 1] / a[0] * 100 - 100;
+    return `<div class="pc"><svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${chg >= 0 ? "#3ddc97" : "#ff7a8a"}" stroke-width="1.6" stroke-linejoin="round" points="${pts}"/></svg><span class="${cls(chg)}">${sgn(chg)}</span></div>`;
+  }
   function spark(a){
     if (!a || a.length < 2) return "";
     const w = 96, h = 26, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
@@ -502,8 +534,9 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     const up = a[a.length-1] >= a[0];
     return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${up ? "#3ddc97" : "#ff7a8a"}" stroke-width="1.6" points="${pts}"/></svg>`;
   }
+  const qCell = v => v < 0 ? `<span class="muted">—</span>` : v ? `<span class="pos">${v}</span>` : `<span class="muted">0</span>`;
   function industryRows(){
-    const all = (state.data.industries || []).map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1]}));
+    const all = (state.data.industries || []).map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1], q5:r.q5 ?? -1, q10:r.q10 ?? -1}));
     const q = state.iq.trim().toLowerCase();
     const rows = all.filter(r => (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
     const k = state.iSortKey, dir = state.iSortDir;
@@ -541,7 +574,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
         <button type="button" class="btn sm filt-btn" data-ind="${esc(r.industry)}">Filtrar la lista de líderes por esta industria</button></div>
       <div style="overflow-x:auto"><table class="dtbl"><thead><tr>
         <th class="num">#</th><th>Ticker</th><th>Empresa</th><th class="num">Precio</th><th class="num">Rating RS</th>
-        <th class="num">RS 5 d</th><th class="num">RS 20 d</th><th class="num">RS vs máx. 250s</th><th class="num">Ruptura RS</th><th class="num">Vol. medio $</th>
+        <th class="num">RS 5 d</th><th class="num">RS 20 d</th><th class="num">RS vs máx. 250s</th><th class="num" title="Cuándo la línea RS de la acción superó su máximo de 250 sesiones: «hoy», «hace N s» (sesiones) o «—» si no lo ha hecho en las últimas 10.">Ruptura RS</th><th class="num">Vol. medio $</th>
       </tr></thead><tbody>${body || `<tr><td colspan="10" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
     </div></td></tr>`;
   }
@@ -559,39 +592,33 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     const secs = [...new Set(inds.map(r => r.sector))].sort((a, b) => a.localeCompare(b, "es"));
     $("i-sec").innerHTML = `<option value="">Todos</option>` + secs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
     $("i-sec").value = state.isec;
-    $("v-rating").setAttribute("aria-pressed", String(state.iview === "rating"));
-    $("v-line").setAttribute("aria-pressed", String(state.iview === "line"));
     const days = (d.industry_dates || []).map(fmtDate);
     $("ithead").innerHTML = ICOLS.map(c => {
-      if (c.k === "__days__") return days.map(x => `<th class="num" style="cursor:default" scope="col">${x}</th>`).join("");
-      if (c.k === "__spark__") return `<th scope="col" style="cursor:default">${c.label}</th>`;
+      if (c.k.startsWith("__")) return `<th scope="col" style="cursor:default" title="${esc(c.tip || "")}">${c.label}</th>`;
       const on = state.iSortKey === c.k;
-      return `<th class="${c.num ? "num" : ""}" data-k="${c.k}" scope="col" tabindex="0" aria-sort="${on ? (state.iSortDir === 1 ? "ascending" : "descending") : "none"}">${esc(c.label)} <span class="ar">${on ? (state.iSortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
+      return `<th class="${c.num ? "num" : ""}" data-k="${c.k}" title="${esc(c.tip || "")}" scope="col" tabindex="0" aria-sort="${on ? (state.iSortDir === 1 ? "ascending" : "descending") : "none"}">${esc(c.label)} <span class="ar">${on ? (state.iSortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
     }).join("");
     const rows = industryRows();
-    const ncols = ICOLS.length - 1 + days.length;
+    const ncols = ICOLS.length;
     $("itbody").innerHTML = rows.map(r => {
       const isOpen = state.open.has(r.industry);
-      const cells = r.ratings.map((v, i) => {
-        if (state.iview === "rating") return `<td class="hm"><span style="background:${ratingBg(v)}">${v}</span></td>`;
-        const val = r.rs[i], prev = i ? r.rs[i-1] : val, ch = val - prev;
-        return `<td class="hm"><span class="${i ? cls(ch) : ""}">${nf2.format(val)}</span></td>`;
-      }).join("");
       return `<tr class="${isOpen ? "open" : ""}">
         <td class="num muted">${r._rank}</td>
         <td><button type="button" class="indbtn" data-ind="${esc(r.industry)}" aria-expanded="${isOpen}" title="Pulsa para ver las acciones de esta industria"><span class="caret">${isOpen ? "▾" : "▸"}</span>${esc(r.industry)}</button></td>
         <td class="sec" title="${esc(r.sector)}">${esc(r.sector)}</td>
         <td class="num">${r.n}</td>
-        <td class="num">${r.q ? `<span class="pos">${r.q}</span>` : `<span class="muted">0</span>`}</td>
+        <td class="num">${qCell(r.q5)}</td>
+        <td class="num">${qCell(r.q10)}</td>
         <td class="num"><span class="rk">${r.rating}</span></td>
-        ${cells}
+        <td>${ratingChart(r)}</td>
+        <td>${priceChart(r)}</td>
         <td class="num ${cls(r.d1)}">${sgn(r.d1)}</td>
         <td class="num ${cls(r.d5)}">${sgn(r.d5)}</td>
         <td class="num ${cls(r.d20)}">${sgn(r.d20)}</td>
         <td>${spark(r.spark)}</td>
       </tr>${isOpen ? membersHtml(r, ncols) : ""}`;
     }).join("");
-    if (!rows.length) { $("itbody").innerHTML = `<tr><td colspan="${ICOLS.length + days.length}" class="empty">Ninguna industria coincide con la búsqueda.</td></tr>`; }
+    if (!rows.length) { $("itbody").innerHTML = `<tr><td colspan="${ICOLS.length}" class="empty">Ninguna industria coincide con la búsqueda.</td></tr>`; }
   }
 
   // ---------- acciones ----------
@@ -656,8 +683,6 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     $("indpill").addEventListener("click", e => { if (e.target.closest("#pill-x")) { state.industry = ""; renderBody(); } });
     $("i-q").addEventListener("input", e => { state.iq = e.target.value; renderIndustries(); });
     $("i-sec").addEventListener("change", e => { state.isec = e.target.value; renderIndustries(); });
-    $("v-rating").addEventListener("click", () => { state.iview = "rating"; renderIndustries(); });
-    $("v-line").addEventListener("click", () => { state.iview = "line"; renderIndustries(); });
     $("f-sec").addEventListener("change", e => { state.sector = e.target.value; renderBody(); });
     $("f-q").addEventListener("input", e => { state.q = e.target.value; renderBody(); });
     const num = (id, key) => $(id).addEventListener("input", e => { state.f[key] = parseFloat(e.target.value) || 0; renderBody(); });

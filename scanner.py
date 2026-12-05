@@ -365,16 +365,26 @@ def industry_table(closes, info, bench, qual, stk=None):
     for ysym in closes:
         groups.setdefault(info[ysym]["industry"], []).append(ysym)
 
-    lines, scores = {}, {}
+    lines, scores, extra = {}, {}, {}
     for ind, syms in groups.items():
         if ind == "Otros" or len(syms) < MIN_IND:
             continue
         px = pd.concat([closes[x] for x in syms], axis=1)
         ret = (px / px.shift(1) - 1).clip(-0.5, 1.0)
         ew = ret.mean(axis=1, skipna=True).fillna(0.0)
-        rs = ((1 + ew).cumprod() / bench).astype(float)
+        idx_px = (1 + ew).cumprod()                       # índice de precio de la industria
+        rs = (idx_px / bench).astype(float)
         if not np.isfinite(rs.iloc[-(252 + WINDOW):]).all():
             continue
+        # nuevos máximos (frente a las LOOKBACK sesiones previas) en las últimas WINDOW sesiones
+        prior_rs = rs.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
+        prior_px = idx_px.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
+        pxw = idx_px.iloc[-WINDOW:]
+        extra[ind] = {
+            "hr": (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist(),
+            "hp": (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist(),
+            "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
+        }
         sc = []
         for o in range(WINDOW):                      # o = 0 hoy, 9 hace 9 sesiones
             a = rs.iloc[-1 - o]
@@ -400,15 +410,22 @@ def industry_table(closes, info, bench, qual, stk=None):
                             clean(v["score"] * 100, 1), clean(v["rs5"], 2), clean(v["rs20"], 2),
                             clean(v["rr"], 3), v["ago"], clean(v["value_usd"], 0)])
         members.sort(key=lambda a: -(a[4] if a[4] is not None else -1e9))
+        # acciones de la industria con ruptura de RS en las últimas 5 / 10 sesiones (ago = sesiones desde la ruptura)
+        agos = [stk[x]["ago"] for x in groups[ind] if x in stk and stk[x]["ago"] is not None]
+        q10 = sum(1 for a in agos if a <= WINDOW - 1)
+        q5 = sum(1 for a in agos if a <= 4)
         rsn = rs / base * 100
         sectors = [info[x]["sector"] for x in groups[ind]]
         out.append({
             "industry": ind,
             "sector": max(set(sectors), key=sectors.count),
             "n": len(groups[ind]),
-            "q": qual.get(ind, 0),
+            "q5": q5,
+            "q10": q10,
             "rating": [int(rating.loc[ind, o]) for o in range(WINDOW - 1, -1, -1)],
-            "rs": [round(float(v), 2) for v in rsn.iloc[-WINDOW:]],
+            "hr": extra[ind]["hr"],
+            "hp": extra[ind]["hp"],
+            "px": extra[ind]["px"],
             "spark": [round(float(v), 1) for v in rsn.iloc[-60:]],
             "d1": round(float(rs.iloc[-1] / rs.iloc[-2] - 1) * 100, 2),
             "d5": round(float(rs.iloc[-1] / rs.iloc[-6] - 1) * 100, 2),
