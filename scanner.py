@@ -295,6 +295,22 @@ def download(symbols, chunk=100):
 # ----------------------------------------------------------------------------
 # Cálculo
 # ----------------------------------------------------------------------------
+def lead_signal(hr, hp):
+    """RS antes que precio.
+
+    Devuelve cuántas sesiones hace del último nuevo máximo de RS que llegó SIN nuevo máximo de
+    precio ese día, siempre que el precio tampoco haya hecho nuevo máximo desde entonces.
+    None si no hay señal activa. hr y hp son secuencias de 0/1 (o "0"/"1"), de la más antigua a hoy.
+    """
+    h = [c in (1, "1", True) for c in hr]
+    p = [c in (1, "1", True) for c in hp]
+    n = len(h)
+    for d in range(n - 1, -1, -1):
+        if h[d] and not p[d]:
+            return None if any(p[d + 1:]) else n - 1 - d
+    return None
+
+
 def analyze(df, bench):
     """Devuelve métricas de RS de una acción frente al benchmark, o None."""
     if not {"Close", "High", "Low", "Volume"}.issubset(df.columns):
@@ -345,13 +361,15 @@ def analyze(df, bench):
             scores = [float(x) for x in sc]
     prior_px = close.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
     flag = lambda ser: "".join("1" if x else "0" for x in ser.iloc[-WINDOW:])   # noqa: E731
+    hr_s, hp_s = flag(brk), flag(close > prior_px)
     pxw = close.iloc[-WINDOW:]
     base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
     sp = None
     if np.isfinite(base) and base:
         sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]]
     return {
-        "scores": scores, "rs1": rs1, "hr": flag(brk), "hp": flag(close > prior_px),
+        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s, hp_s),
+        "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
         "px": [round(float(v / pxw.iloc[0] * 100), 2) for v in pxw], "sp": sp,
         "score": score, "rs5": rs5, "rs20": rs20,
         "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
@@ -364,7 +382,8 @@ def analyze(df, bench):
 def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
-            "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"]}
+            "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"],
+            "lead": m["lead"], "dp": m["dp"]}
 
 
 def add_ratings(stk):
@@ -408,10 +427,13 @@ def industry_table(closes, info, bench, qual, stk=None):
         prior_rs = rs.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
         prior_px = idx_px.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
         pxw = idx_px.iloc[-WINDOW:]
+        hr_l = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
+        hp_l = (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist()
         extra[ind] = {
-            "hr": (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist(),
-            "hp": (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist(),
+            "hr": hr_l, "hp": hp_l,
             "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
+            "ld": lead_signal(hr_l, hp_l),
+            "dp": round(float(idx_px.iloc[-1] / idx_px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
         }
         sc = []
         for o in range(WINDOW):                      # o = 0 hoy, 9 hace 9 sesiones
@@ -438,6 +460,7 @@ def industry_table(closes, info, bench, qual, stk=None):
                 "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "px": v["px"], "sp": v["sp"],
                 "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
                 "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
+                "ld": v["lead"], "dp": clean(v["dp"], 1),
             })
         members.sort(key=lambda a: -(a["sc"] if a["sc"] is not None else -1e9))
         # acciones de la industria con ruptura de RS en las últimas 2 / 5 / 10 sesiones (ago = sesiones desde la ruptura)
@@ -458,6 +481,8 @@ def industry_table(closes, info, bench, qual, stk=None):
             "hr": extra[ind]["hr"],
             "hp": extra[ind]["hp"],
             "px": extra[ind]["px"],
+            "lead": extra[ind]["ld"],
+            "dp": extra[ind]["dp"],
             "spark": [round(float(v), 1) for v in rsn.iloc[-60:]],
             "d1": round(float(rs.iloc[-1] / rs.iloc[-2] - 1) * 100, 2),
             "d5": round(float(rs.iloc[-1] / rs.iloc[-6] - 1) * 100, 2),
@@ -518,7 +543,7 @@ def run_country(code, cfg, usd, now_utc):
             rows.append({**info, "price": clean(m["price"], 4), "adr": clean(m["adr"], 2),
                          "vol10": clean(m["vol10"], 0), "value_usd": clean(value_usd, 0),
                          "ago": m["ago"], "rs": clean(m["rs"], 6), "rs_ratio": clean(m["rs_ratio"], 4),
-                         "above": clean(m["above"], 2)})
+                         "above": clean(m["above"], 2), "lead": m["lead"], "dp": clean(m["dp"], 1)})
     rows.sort(key=lambda r: (r["ago"], -(r["above"] or 0)))
 
     qual = {}
