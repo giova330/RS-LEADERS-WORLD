@@ -332,7 +332,27 @@ def analyze(df, bench):
                       + 0.2 * (a / rs.iloc[-190] - 1) + 0.2 * (a / rs.iloc[-253] - 1))
         rs5 = float((a / rs.iloc[-6] - 1) * 100)
         rs20 = float((a / rs.iloc[-21] - 1) * 100)
+    rs1 = float((rs.iloc[-1] / rs.iloc[-2] - 1) * 100)
+    # score ponderado de cada una de las últimas WINDOW sesiones (para el rating de 10 días)
+    scores = None
+    if len(rs) >= 252 + WINDOW + 1:
+        sc = []
+        for o in range(WINDOW):
+            a0 = rs.iloc[-1 - o]
+            sc.append(0.4 * (a0 / rs.iloc[-1 - o - 63] - 1) + 0.2 * (a0 / rs.iloc[-1 - o - 126] - 1)
+                      + 0.2 * (a0 / rs.iloc[-1 - o - 189] - 1) + 0.2 * (a0 / rs.iloc[-1 - o - 252] - 1))
+        if np.isfinite(sc).all():
+            scores = [float(x) for x in sc]
+    prior_px = close.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
+    flag = lambda ser: "".join("1" if x else "0" for x in ser.iloc[-WINDOW:])   # noqa: E731
+    pxw = close.iloc[-WINDOW:]
+    base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
+    sp = None
+    if np.isfinite(base) and base:
+        sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]]
     return {
+        "scores": scores, "rs1": rs1, "hr": flag(brk), "hp": flag(close > prior_px),
+        "px": [round(float(v / pxw.iloc[0] * 100), 2) for v in pxw], "sp": sp,
         "score": score, "rs5": rs5, "rs20": rs20,
         "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
         "qualifies": qualifies, "ago": ago, "above": above,
@@ -341,14 +361,22 @@ def analyze(df, bench):
     }
 
 
+def stk_entry(m, value_usd):
+    return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
+            "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
+            "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"]}
+
+
 def add_ratings(stk):
-    """Rating 1-99 de cada acción: percentil de su score RS entre todas las acciones líquidas del país."""
+    """Rating 1-99 de cada acción para cada una de las últimas WINDOW sesiones
+    (percentil de su score RS entre todas las acciones líquidas del país ese día)."""
     if not stk:
         return
-    sc = pd.Series({k: v["score"] for k, v in stk.items()})
-    rt = (sc.rank(pct=True) * 98 + 1).round().astype(int)
+    df = pd.DataFrame({k: v["scores"] for k, v in stk.items()}).T      # filas = acciones, columnas = 0..WINDOW-1 (0 = hoy)
+    rt = (df.rank(pct=True) * 98 + 1).round().astype(int)
     for k, v in stk.items():
-        v["rt"] = int(rt[k])
+        seq = [int(rt.loc[k, o]) for o in range(WINDOW - 1, -1, -1)]    # de la más antigua a hoy
+        v["rt"], v["rts"] = seq[-1], seq
 
 
 def industry_table(closes, info, bench, qual, stk=None):
@@ -405,21 +433,25 @@ def industry_table(closes, info, bench, qual, stk=None):
             v = stk.get(x)
             if v is None:
                 continue
-            # [ticker TV, empresa, precio, rating 1-99, score x100, RS 5d %, RS 20d %, RS/máx 250, sesiones desde ruptura, vol $]
-            members.append([info[x]["t"], info[x]["name"], clean(v["price"], 4), v["rt"],
-                            clean(v["score"] * 100, 1), clean(v["rs5"], 2), clean(v["rs20"], 2),
-                            clean(v["rr"], 3), v["ago"], clean(v["value_usd"], 0)])
-        members.sort(key=lambda a: -(a[4] if a[4] is not None else -1e9))
-        # acciones de la industria con ruptura de RS en las últimas 5 / 10 sesiones (ago = sesiones desde la ruptura)
+            members.append({
+                "t": info[x]["t"], "n": info[x]["name"], "p": clean(v["price"], 4),
+                "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "px": v["px"], "sp": v["sp"],
+                "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
+                "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
+            })
+        members.sort(key=lambda a: -(a["sc"] if a["sc"] is not None else -1e9))
+        # acciones de la industria con ruptura de RS en las últimas 2 / 5 / 10 sesiones (ago = sesiones desde la ruptura)
         agos = [stk[x]["ago"] for x in groups[ind] if x in stk and stk[x]["ago"] is not None]
         q10 = sum(1 for a in agos if a <= WINDOW - 1)
         q5 = sum(1 for a in agos if a <= 4)
+        q2 = sum(1 for a in agos if a <= 1)
         rsn = rs / base * 100
         sectors = [info[x]["sector"] for x in groups[ind]]
         out.append({
             "industry": ind,
             "sector": max(set(sectors), key=sectors.count),
             "n": len(groups[ind]),
+            "q2": q2,
             "q5": q5,
             "q10": q10,
             "rating": [int(rating.loc[ind, o]) for o in range(WINDOW - 1, -1, -1)],
@@ -473,9 +505,8 @@ def run_country(code, cfg, usd, now_utc):
         if m["price"] < floor["price"] or m["vol10"] < floor["vol10"] or value_usd < floor["value_usd"]:
             continue
         closes[ysym] = m["close"]          # las industrias usan todas las acciones líquidas
-        if math.isfinite(m["score"]):
-            stk[ysym] = {"price": m["price"], "value_usd": value_usd, "score": m["score"],
-                         "rs5": m["rs5"], "rs20": m["rs20"], "rr": m["rs_ratio"], "ago": m["ago"]}
+        if math.isfinite(m["score"]) and m.get("scores"):
+            stk[ysym] = stk_entry(m, value_usd)
         if math.isnan(m["adr"]) or m["adr"] < floor["adr"]:
             continue
         info = uni[ysym]

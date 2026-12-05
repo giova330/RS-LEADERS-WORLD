@@ -467,7 +467,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
       <p><strong>RS</strong> = cierre diario de la acción ÷ cierre diario de ${esc(m.benchmark_name)} (${esc(m.benchmark)}).</p>
       <p>Una acción califica cuando su RS es estrictamente mayor que el valor más alto de RS de las ${m.lookback} sesiones de mercado anteriores. La sesión actual se excluye de esa comparación. Aparece en la lista si tuvo al menos una ruptura en las últimas ${m.window} sesiones completadas. Esto identifica líderes de fuerza relativa a vigilar; no es una señal de entrada.</p>
       <p>Filtros por defecto de este país: precio superior a ${loc(d.price)}; volumen medio en dólares (30 días) superior a ${fmtUsd(d.value_usd)} equivalentes; volumen medio de ${fmtBig(d.vol10)} acciones en 10 días; ADR% de ${m.adr_period} periodos superior a ${d.adr}%. Puedes rebajarlos en los campos de filtro hasta ${loc(f.price)}, ${fmtUsd(f.value_usd)}, ${fmtBig(f.vol10)} acciones y ${f.adr}% de ADR; por debajo de eso el escáner ya no guarda la acción. El volumen en dólares se calcula como la media simple de 30 días del cierre multiplicada por la media de 30 días del volumen, convertida con 1 ${esc(m.currency)} ≈ ${m.usd_per_unit.toPrecision(3)} USD.</p>
-      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 10 s» muestra el rating de las últimas ${m.window} sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. «Precio · 10 s» es el cambio de ese índice igual ponderado en esas sesiones, y «Tendencia 60 s» es su línea RS en 60 sesiones. «En lista RS5» y «En lista RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en las últimas 5 y en las últimas 10 sesiones; la segunda incluye siempre a la primera. Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «RS 5 d» y «RS 20 d» son el cambio de esa línea en 5 y 20 sesiones; «Ruptura RS» indica si la acción está en la lista de líderes y hace cuántas sesiones rompió su máximo de RS.</p>
+      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 10 s» muestra el rating de las últimas ${m.window} sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. «Precio · 10 s» es el cambio de ese índice igual ponderado en esas sesiones, y «Tendencia 60 s» es su línea RS en 60 sesiones. «En lista RS2», «En lista RS5» y «En lista RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en las últimas 2, 5 y 10 sesiones; cada una incluye siempre a la anterior. Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS, con las mismas columnas que la tabla de industrias: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «En lista RS2/RS5/RS10» muestra ✓ si esa acción hizo un nuevo máximo de RS en las últimas 2, 5 o 10 sesiones (pasa el ratón por la ✓ para ver hace cuántas); los gráficos de rating y precio de 10 sesiones y la tendencia de 60 sesiones se leen igual que en la industria; «1 d», «5 d» y «20 d» son el cambio de la línea RS de la acción.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
     $("coverage").innerHTML = `
       <p>El universo (acciones comunes y certificados de depósito) sale del screener público de TradingView para el mercado de ${esc(m.name)}: ${nf0.format(m.universe)} valores tras el filtro de precio y volumen mínimos, de los que ${nf0.format(m.scanned)} tenían serie histórica utilizable. Los cierres diarios de las acciones y del benchmark vienen de Yahoo Finance mediante yfinance, ajustados por splits y dividendos, y se alinean con las fechas exactas del benchmark antes de calcular la RS. Son interfaces públicas, no un servicio institucional de datos de mercado. Las acciones recién cotizadas sin historial suficiente no pueden calificar. Usa la lista para encontrar candidatos y valora después retrocesos a soportes o medias móviles, acción del precio, volumen y relación riesgo/beneficio en el gráfico antes de plantear una entrada.</p>`;
@@ -480,6 +480,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     {k:"industry", label:"Industria",    str:1},
     {k:"sector",   label:"Sector",       str:1},
     {k:"n",        label:"Acciones",     num:1},
+    {k:"q2",       label:"En lista RS2",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 2 sesiones (hoy o ayer)."},
     {k:"q5",       label:"En lista RS5",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 5 sesiones."},
     {k:"q10",      label:"En lista RS10", num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 10 sesiones."},
     {k:"rating",   label:"Rating hoy",   num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre todas las industrias."},
@@ -500,6 +501,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
   const sgn = v => (v > 0 ? "+" : "") + nf2.format(v) + "%";
   const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
   const C_RS = "#9fd8ff", C_PX = "#2563d8";
+  const on = v => v === 1 || v === "1" || v === true;
   function ratingChart(r){
     const a = r.ratings, n = a.length;
     if (n < 2) return "";
@@ -510,7 +512,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     const pts = a.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
     const dates = (state.data.industry_dates || []).map(fmtDate);
     const dots = a.map((v, i) => {
-      const hr = r.hr && r.hr[i], hp = r.hp && r.hp[i];
+      const hr = on(r.hr && r.hr[i]), hp = on(r.hp && r.hp[i]);
       if (!hr && !hp) return "";
       const x = X(i).toFixed(1), y = Y(v).toFixed(1);
       const tip = [hr ? "nuevo máximo de RS" : "", hp ? "nuevo máximo de precio" : ""].filter(Boolean).join(" y ");
@@ -536,7 +538,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
   }
   const qCell = v => v < 0 ? `<span class="muted">—</span>` : v ? `<span class="pos">${v}</span>` : `<span class="muted">0</span>`;
   function industryRows(){
-    const all = (state.data.industries || []).map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1], q5:r.q5 ?? -1, q10:r.q10 ?? -1}));
+    const all = (state.data.industries || []).map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1], q2:r.q2 ?? -1, q5:r.q5 ?? -1, q10:r.q10 ?? -1}));
     const q = state.iq.trim().toLowerCase();
     const rows = all.filter(r => (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
     const k = state.iSortKey, dir = state.iSortDir;
@@ -548,34 +550,51 @@ button.btn.sm{padding:5px 11px;font-size:13px}
     return rows;
   }
   function membersHtml(r, colspan){
-    const m = (r.m || []).slice().sort((a, b) => (b[4] ?? -1e9) - (a[4] ?? -1e9));
+    const raw = r.m || [];
+    if (raw.length && Array.isArray(raw[0])) {
+      return `<tr class="detail"><td colspan="${colspan}"><div class="dwrap"><p class="muted">Este archivo de datos es anterior a esta versión. Vuelve a ejecutar el escáner de este país en GitHub Actions.</p></div></td></tr>`;
+    }
+    const m = raw.slice().sort((a, b) => (b.sc ?? -1e9) - (a.sc ?? -1e9));
     const us = state.data.meta.code === "us";
+    const chk = (ago, lim) => ago != null && ago <= lim
+      ? `<span class="pos" title="${ago === 0 ? "Nuevo máximo de RS hoy" : "Nuevo máximo de RS hace " + ago + " s"}">✓</span>`
+      : `<span class="muted">—</span>`;
     const body = m.map((a, i) => {
-      const [t, name, price, rt, sc, d5, d20, rr, ago, val] = a;
-      const [ex, sym] = t.includes(":") ? t.split(":") : ["", t];
-      const url = "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(t);
-      const brk = ago == null ? `<span class="muted">—</span>` : ago === 0 ? `<span class="pos">hoy</span>` : `hace ${ago} s`;
-      const rrTxt = rr == null ? "—" : `<span class="${rr >= 0.995 ? "pos" : rr < 0.95 ? "warn" : ""}">${nf2.format(rr*100)}%</span>`;
+      const [ex, sym] = a.t.includes(":") ? a.t.split(":") : ["", a.t];
+      const url = "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(a.t);
+      const rr = {ratings: a.r, hr: a.hr, hp: a.hp, px: a.px};
+      const pc = v => `<td class="num ${cls(v ?? 0)}">${v == null ? "—" : sgn(v)}</td>`;
       return `<tr>
         <td class="num muted">${i + 1}</td>
         <td><a class="tk" href="${url}" target="_blank" rel="noopener" title="Abrir gráfico en TradingView">${esc(sym)}</a>${us ? "" : `<span class="ex">${esc(ex)}</span>`}</td>
-        <td class="name" title="${esc(name)}">${esc(name)}</td>
-        <td class="num">${fmtPrice(price)}</td>
-        <td class="num"><span class="rt" style="background:${ratingBg(rt)}">${rt}</span></td>
-        <td class="num ${cls(d5 ?? 0)}">${d5 == null ? "—" : sgn(d5)}</td>
-        <td class="num ${cls(d20 ?? 0)}">${d20 == null ? "—" : sgn(d20)}</td>
-        <td class="num">${rrTxt}</td>
-        <td class="num">${brk}</td>
-        <td class="num">${fmtUsd(val)}</td>
+        <td class="name" title="${esc(a.n)}">${esc(a.n)}</td>
+        <td class="num">${fmtPrice(a.p)}</td>
+        <td class="num">${chk(a.ago, 1)}</td>
+        <td class="num">${chk(a.ago, 4)}</td>
+        <td class="num">${chk(a.ago, 9)}</td>
+        <td class="num"><span class="rt" style="background:${ratingBg(a.rt)}">${a.rt}</span></td>
+        <td>${ratingChart(rr)}</td>
+        <td>${priceChart(rr)}</td>
+        ${pc(a.d1)}${pc(a.d5)}${pc(a.d20)}
+        <td>${spark(a.sp)}</td>
       </tr>`;
     }).join("");
     return `<tr class="detail"><td colspan="${colspan}"><div class="dwrap">
       <div class="dhead"><strong>${esc(r.industry)} · ${m.length} acciones ordenadas por RS dentro de la industria</strong>
         <button type="button" class="btn sm filt-btn" data-ind="${esc(r.industry)}">Filtrar la lista de líderes por esta industria</button></div>
       <div style="overflow-x:auto"><table class="dtbl"><thead><tr>
-        <th class="num">#</th><th>Ticker</th><th>Empresa</th><th class="num">Precio</th><th class="num">Rating RS</th>
-        <th class="num">RS 5 d</th><th class="num">RS 20 d</th><th class="num">RS vs máx. 250s</th><th class="num" title="Cuándo la línea RS de la acción superó su máximo de 250 sesiones: «hoy», «hace N s» (sesiones) o «—» si no lo ha hecho en las últimas 10.">Ruptura RS</th><th class="num">Vol. medio $</th>
-      </tr></thead><tbody>${body || `<tr><td colspan="10" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
+        <th class="num">#</th><th>Ticker</th><th>Empresa</th><th class="num">Precio</th>
+        <th class="num" title="✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 2 sesiones.">En lista RS2</th>
+        <th class="num" title="✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones.">En lista RS5</th>
+        <th class="num" title="✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones.">En lista RS10</th>
+        <th class="num" title="Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país.">Rating hoy</th>
+        <th title="Evolución del rating de la acción en las últimas 10 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio.">Rating · 10 s</th>
+        <th title="Variación del precio de la acción en las últimas 10 sesiones.">Precio · 10 s</th>
+        <th class="num" title="Cambio de la línea RS (acción ÷ benchmark) en 1 sesión.">1 d</th>
+        <th class="num" title="Cambio de la línea RS en 5 sesiones.">5 d</th>
+        <th class="num" title="Cambio de la línea RS en 20 sesiones.">20 d</th>
+        <th title="Línea RS de la acción en 60 sesiones. Verde: sube, supera al mercado. Rojo: baja.">Tendencia 60 s</th>
+      </tr></thead><tbody>${body || `<tr><td colspan="14" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
     </div></td></tr>`;
   }
   function renderIndustries(){
@@ -607,6 +626,7 @@ button.btn.sm{padding:5px 11px;font-size:13px}
         <td><button type="button" class="indbtn" data-ind="${esc(r.industry)}" aria-expanded="${isOpen}" title="Pulsa para ver las acciones de esta industria"><span class="caret">${isOpen ? "▾" : "▸"}</span>${esc(r.industry)}</button></td>
         <td class="sec" title="${esc(r.sector)}">${esc(r.sector)}</td>
         <td class="num">${r.n}</td>
+        <td class="num">${qCell(r.q2)}</td>
         <td class="num">${qCell(r.q5)}</td>
         <td class="num">${qCell(r.q10)}</td>
         <td class="num"><span class="rk">${r.rating}</span></td>
