@@ -318,32 +318,99 @@ def macd_hist(px, fast=12, slow=26, sig=9):
     return macd - macd.ewm(span=sig, adjust=False).mean()
 
 
-def macd_signal(hist_tail, hr):
-    """MACD por debajo de 0 tras un máximo de RS.
+def to_4h(df, tz, last_date):
+    """Cierres de barras de 4 h construidas con velas de 1 h.
 
-    hist_tail: histograma de las últimas sesiones (de la más antigua a hoy).
-    hr: nuevos máximos de RS de las últimas WINDOW sesiones (0/1, de la más antigua a hoy).
-    Devuelve (mn, mr):
-      mn = sesiones seguidas con el histograma por debajo de 0 hasta hoy (0 si hoy es >= 0).
-      mr = hace cuántas sesiones fue el último nuevo máximo de RS ANTERIOR al día en que el
-           histograma pasó a negativo (solo dentro de la ventana de WINDOW sesiones);
-           None si no hay señal.
+    Cada sesión se divide en bloques de 4 velas consecutivas desde la apertura
+    (en EEUU: 9:30-13:30 y 13:30-16:00, igual que el gráfico de 4 H de TradingView).
+    Devuelve una Serie indexada por (día, nº de bloque); solo hasta last_date.
     """
+    if df is None or "Close" not in df:
+        return None
+    c = df["Close"].dropna()
+    if c.empty:
+        return None
+    idx = pd.DatetimeIndex(c.index)
+    if idx.tz is not None:
+        idx = idx.tz_convert(tz).tz_localize(None)
+    c = pd.Series(c.to_numpy(dtype=float), index=idx).sort_index()
+    c = c[~c.index.duplicated(keep="last")]
+    day = c.index.normalize()
+    blk = c.groupby(day).cumcount().to_numpy() // 4
+    out = c.groupby([day, blk]).last()
+    out = out[out.index.get_level_values(0) <= last_date]
+    return out
+
+
+def download_intraday(symbols, tz, last_date, chunk=100):
+    """Descarga velas de 1 h (6 meses) y las convierte a barras de 4 h."""
+    out = {}
+    for i in range(0, len(symbols), chunk):
+        part = symbols[i:i + chunk]
+        df = None
+        for attempt in range(3):
+            try:
+                df = yf.download(part, period="6mo", interval="1h", auto_adjust=True,
+                                 group_by="ticker", threads=True, progress=False)
+                break
+            except Exception as e:  # noqa: BLE001
+                log(f"    reintento 1h {attempt + 1}: {e}")
+                time.sleep(3 * (attempt + 1))
+        if df is None or df.empty:
+            continue
+        if isinstance(df.columns, pd.MultiIndex):
+            top = set(df.columns.get_level_values(0))
+            items = [(sym, df[sym]) for sym in part if sym in top]
+        else:
+            items = [(part[0], df)]
+        for sym, sub in items:
+            try:
+                b = to_4h(sub, tz, last_date)
+            except Exception:  # noqa: BLE001
+                continue
+            if b is not None and len(b) >= 60:
+                out[sym] = b
+        log(f"    1 h descargadas {min(i + chunk, len(symbols))}/{len(symbols)}")
+        time.sleep(1.0)
+    return out
+
+
+def macd4h_signal(close4h, sess_dates, hr):
+    """Histograma MACD (12, 26, 9) en 4 h por debajo de 0 tras un máximo de RS.
+
+    close4h: cierres de 4 h (Serie con índice (día, bloque)); sess_dates: fechas de las últimas
+    WINDOW sesiones diarias (de la más antigua a hoy); hr: máximos de RS de esas sesiones (0/1).
+    Devuelve (mn, md, mr):
+      mn = barras de 4 h seguidas con el histograma < 0 hasta la última barra.
+      md = hace cuántas sesiones empezó esa racha negativa (0 = hoy).
+      mr = hace cuántas sesiones fue el último máximo de RS en un día ANTERIOR al día en que el
+           histograma pasó a negativo (None = no hay señal).
+    """
+    if close4h is None or len(close4h) < 60:
+        return None, None, None
+    hist = macd_hist(close4h)
+    vals = hist.to_numpy()
     mn = 0
-    for v in reversed(list(hist_tail)):
+    for v in vals[::-1]:
         if v < 0:
             mn += 1
         else:
             break
+    if mn == 0 or mn >= len(vals):
+        return mn, None, None
+    cross_day = hist.index[len(vals) - mn][0]
+    sd = list(sess_dates)
     h = [c in (1, "1", True) for c in hr]
     n = len(h)
+    if cross_day not in sd or len(sd) != n:
+        return mn, None, None
+    ci = sd.index(cross_day)
     mr = None
-    if 1 <= mn < n:
-        for d in range(n - mn - 1, -1, -1):
-            if h[d]:
-                mr = n - 1 - d
-                break
-    return mn, mr
+    for d in range(ci - 1, -1, -1):
+        if h[d]:
+            mr = n - 1 - d
+            break
+    return mn, n - 1 - ci, mr
 
 
 def analyze(df, bench):
@@ -397,15 +464,13 @@ def analyze(df, bench):
     prior_px = close.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
     flag = lambda ser: "".join("1" if x else "0" for x in ser.iloc[-WINDOW:])   # noqa: E731
     hr_s, hp_s = flag(brk), flag(close > prior_px)
-    hist = macd_hist(df["Close"]).reindex(bench.index).ffill(limit=3)
-    mn, mr = macd_signal(hist.iloc[-30:].to_numpy(), hr_s)
     pxw = close.iloc[-WINDOW:]
     base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
     sp = None
     if np.isfinite(base) and base:
         sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]]
     return {
-        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s, hp_s), "mn": mn, "mr": mr,
+        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s, hp_s),
         "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
         "px": [round(float(v / pxw.iloc[0] * 100), 2) for v in pxw], "sp": sp,
         "score": score, "rs5": rs5, "rs20": rs20,
@@ -420,7 +485,7 @@ def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
             "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"],
-            "lead": m["lead"], "dp": m["dp"], "mn": m["mn"], "mr": m["mr"]}
+            "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None}
 
 
 def add_ratings(stk):
@@ -435,7 +500,7 @@ def add_ratings(stk):
         v["rt"], v["rts"] = seq[-1], seq
 
 
-def industry_table(closes, info, bench, qual, stk=None):
+def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
     """Ranking de industrias por RS frente al benchmark.
 
     Índice de industria = media igual ponderada de los retornos diarios de sus acciones.
@@ -466,11 +531,17 @@ def industry_table(closes, info, bench, qual, stk=None):
         pxw = idx_px.iloc[-WINDOW:]
         hr_l = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
         hp_l = (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist()
-        mn_i, mr_i = macd_signal(macd_hist(idx_px).iloc[-30:].to_numpy(), hr_l)
+        mn_i = md_i = mr_i = None
+        if h4 and sess:
+            cols = [h4[x] for x in groups[ind] if x in h4]
+            if len(cols) >= MIN_IND:
+                pf = pd.concat(cols, axis=1).sort_index().ffill()
+                ew4 = (pf / pf.shift(1) - 1).clip(-0.5, 1.0).mean(axis=1, skipna=True).fillna(0.0)
+                mn_i, md_i, mr_i = macd4h_signal((1 + ew4).cumprod(), sess, hr_l)
         extra[ind] = {
             "hr": hr_l, "hp": hp_l,
             "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
-            "ld": lead_signal(hr_l, hp_l), "mn": mn_i, "mr": mr_i,
+            "ld": lead_signal(hr_l, hp_l), "mn": mn_i, "md": md_i, "mr": mr_i,
             "dp": round(float(idx_px.iloc[-1] / idx_px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
         }
         sc = []
@@ -498,7 +569,7 @@ def industry_table(closes, info, bench, qual, stk=None):
                 "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "px": v["px"], "sp": v["sp"],
                 "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
                 "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
-                "ld": v["lead"], "dp": clean(v["dp"], 1), "mn": v["mn"], "mr": v["mr"],
+                "ld": v["lead"], "dp": clean(v["dp"], 1), "mn": v["mn"], "md": v["md"], "mr": v["mr"],
             })
         members.sort(key=lambda a: -(a["sc"] if a["sc"] is not None else -1e9))
         # acciones de la industria con ruptura de RS en las últimas 2 / 5 / 10 sesiones (ago = sesiones desde la ruptura)
@@ -521,15 +592,16 @@ def industry_table(closes, info, bench, qual, stk=None):
             "px": extra[ind]["px"],
             "lead": extra[ind]["ld"],
             "mn": extra[ind]["mn"],
+            "md": extra[ind]["md"],
             "mr": extra[ind]["mr"],
             "dp": extra[ind]["dp"],
             "spark": [round(float(v), 1) for v in rsn.iloc[-60:]],
-            "d1": round(float(rs.iloc[-1] / rs.iloc[-2] - 1) * 100, 2),
-            "d5": round(float(rs.iloc[-1] / rs.iloc[-6] - 1) * 100, 2),
-            "d20": round(float(rs.iloc[-1] / rs.iloc[-21] - 1) * 100, 2),
+            "_d20": round(float(rs.iloc[-1] / rs.iloc[-21] - 1) * 100, 2),
             "m": members,
         })
-    out.sort(key=lambda r: (-r["rating"][-1], -r["d20"]))
+    out.sort(key=lambda r: (-r["rating"][-1], -r["_d20"]))
+    for r in out:
+        r.pop("_d20")
     return out
 
 
@@ -590,7 +662,15 @@ def run_country(code, cfg, usd, now_utc):
     for r in rows:
         qual[r["industry"]] = qual.get(r["industry"], 0) + 1
     add_ratings(stk)
-    industries = industry_table(closes, uni, bench, qual, stk)
+    h4 = download_intraday(list(closes), cfg["tz"], bench.index[-1])
+    log(f"  barras de 4 h disponibles: {len(h4)}")
+    sess = list(bench.index[-WINDOW:])
+    for ysym, v in stk.items():
+        v["mn"], v["md"], v["mr"] = macd4h_signal(h4.get(ysym), sess, v["hr"])
+    sig = {uni[y]["t"]: (v["mn"], v["md"], v["mr"]) for y, v in stk.items()}
+    for r in rows:                                    # lista de líderes: mismas señales por acción
+        r["mn"], r["md"], r["mr"] = sig.get(r["t"], (None, None, None))
+    industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
     ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-WINDOW:]]
 
     dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
