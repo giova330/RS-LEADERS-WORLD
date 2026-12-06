@@ -311,6 +311,41 @@ def lead_signal(hr, hp):
     return None
 
 
+def macd_hist(px, fast=12, slow=26, sig=9):
+    """Histograma del MACD (12, 26, 9) sobre una serie de precios diaria."""
+    px = px.dropna()
+    macd = px.ewm(span=fast, adjust=False).mean() - px.ewm(span=slow, adjust=False).mean()
+    return macd - macd.ewm(span=sig, adjust=False).mean()
+
+
+def macd_signal(hist_tail, hr):
+    """MACD por debajo de 0 tras un máximo de RS.
+
+    hist_tail: histograma de las últimas sesiones (de la más antigua a hoy).
+    hr: nuevos máximos de RS de las últimas WINDOW sesiones (0/1, de la más antigua a hoy).
+    Devuelve (mn, mr):
+      mn = sesiones seguidas con el histograma por debajo de 0 hasta hoy (0 si hoy es >= 0).
+      mr = hace cuántas sesiones fue el último nuevo máximo de RS ANTERIOR al día en que el
+           histograma pasó a negativo (solo dentro de la ventana de WINDOW sesiones);
+           None si no hay señal.
+    """
+    mn = 0
+    for v in reversed(list(hist_tail)):
+        if v < 0:
+            mn += 1
+        else:
+            break
+    h = [c in (1, "1", True) for c in hr]
+    n = len(h)
+    mr = None
+    if 1 <= mn < n:
+        for d in range(n - mn - 1, -1, -1):
+            if h[d]:
+                mr = n - 1 - d
+                break
+    return mn, mr
+
+
 def analyze(df, bench):
     """Devuelve métricas de RS de una acción frente al benchmark, o None."""
     if not {"Close", "High", "Low", "Volume"}.issubset(df.columns):
@@ -362,13 +397,15 @@ def analyze(df, bench):
     prior_px = close.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
     flag = lambda ser: "".join("1" if x else "0" for x in ser.iloc[-WINDOW:])   # noqa: E731
     hr_s, hp_s = flag(brk), flag(close > prior_px)
+    hist = macd_hist(df["Close"]).reindex(bench.index).ffill(limit=3)
+    mn, mr = macd_signal(hist.iloc[-30:].to_numpy(), hr_s)
     pxw = close.iloc[-WINDOW:]
     base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
     sp = None
     if np.isfinite(base) and base:
         sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]]
     return {
-        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s, hp_s),
+        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s, hp_s), "mn": mn, "mr": mr,
         "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
         "px": [round(float(v / pxw.iloc[0] * 100), 2) for v in pxw], "sp": sp,
         "score": score, "rs5": rs5, "rs20": rs20,
@@ -383,7 +420,7 @@ def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
             "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"],
-            "lead": m["lead"], "dp": m["dp"]}
+            "lead": m["lead"], "dp": m["dp"], "mn": m["mn"], "mr": m["mr"]}
 
 
 def add_ratings(stk):
@@ -429,10 +466,11 @@ def industry_table(closes, info, bench, qual, stk=None):
         pxw = idx_px.iloc[-WINDOW:]
         hr_l = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
         hp_l = (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist()
+        mn_i, mr_i = macd_signal(macd_hist(idx_px).iloc[-30:].to_numpy(), hr_l)
         extra[ind] = {
             "hr": hr_l, "hp": hp_l,
             "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
-            "ld": lead_signal(hr_l, hp_l),
+            "ld": lead_signal(hr_l, hp_l), "mn": mn_i, "mr": mr_i,
             "dp": round(float(idx_px.iloc[-1] / idx_px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
         }
         sc = []
@@ -460,7 +498,7 @@ def industry_table(closes, info, bench, qual, stk=None):
                 "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "px": v["px"], "sp": v["sp"],
                 "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
                 "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
-                "ld": v["lead"], "dp": clean(v["dp"], 1),
+                "ld": v["lead"], "dp": clean(v["dp"], 1), "mn": v["mn"], "mr": v["mr"],
             })
         members.sort(key=lambda a: -(a["sc"] if a["sc"] is not None else -1e9))
         # acciones de la industria con ruptura de RS en las últimas 2 / 5 / 10 sesiones (ago = sesiones desde la ruptura)
@@ -482,6 +520,8 @@ def industry_table(closes, info, bench, qual, stk=None):
             "hp": extra[ind]["hp"],
             "px": extra[ind]["px"],
             "lead": extra[ind]["ld"],
+            "mn": extra[ind]["mn"],
+            "mr": extra[ind]["mr"],
             "dp": extra[ind]["dp"],
             "spark": [round(float(v), 1) for v in rsn.iloc[-60:]],
             "d1": round(float(rs.iloc[-1] / rs.iloc[-2] - 1) * 100, 2),
