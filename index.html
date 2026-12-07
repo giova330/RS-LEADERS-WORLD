@@ -58,6 +58,7 @@ select:hover,input:hover{border-color:#2f4467}
 .chartbox{margin-top:12px}
 .chartbox svg{display:block;width:100%;height:auto}
 .sline{transition:opacity .12s}
+.chip .avg{color:var(--muted);font-size:11.5px;margin-left:2px}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chip{display:inline-flex;align-items:center;gap:7px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:3px 11px 3px 8px;font:inherit;font-size:12.5px;cursor:pointer}
 .chip:hover{border-color:#2f4467}
@@ -128,12 +129,12 @@ button.btn.sm{padding:5px 11px;font-size:13px}
 .dtbl th[data-msort]:hover{color:var(--text)}
 .dtbl th .ar{color:var(--accent)}
 .dtbl th{white-space:normal;line-height:1.2;vertical-align:bottom;padding:6px 5px}
-#itbl{font-size:13px}
-#itbl>thead>tr>th,#itbl>tbody>tr>td{padding:7px 6px}
-#itbl>thead>tr>th{white-space:normal;line-height:1.2;vertical-align:bottom;font-size:12px}
-#itbl>tbody>tr.detail>td{padding:0}
-#itbl>tbody>tr>td:nth-child(2){white-space:normal;min-width:120px;max-width:200px}
-#itbl td.sec{max-width:115px}
+.rtbl{font-size:13px}
+.rtbl>thead>tr>th,.rtbl>tbody>tr>td{padding:7px 6px}
+.rtbl>thead>tr>th{white-space:normal;line-height:1.2;vertical-align:bottom;font-size:12px}
+.rtbl>tbody>tr.detail>td{padding:0}
+.rtbl>tbody>tr>td:nth-child(2){white-space:normal;min-width:120px;max-width:200px}
+.rtbl td.sec{max-width:115px}
 .lead,.macd{padding:1px 7px;font-size:12px}
 .macd.neg{background:rgba(131,148,173,.12);border-color:rgba(131,148,173,.5);color:#b7c4d8}
 label.chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--text);cursor:pointer;padding:8px 4px}
@@ -173,6 +174,17 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     </div>
   </header>
 
+  <details class="panel sec-panel" id="world-panel">
+    <summary><h2 id="h-world">Índices del mundo · fortaleza frente a VTI</h2></summary>
+    <div class="sec-body">
+      <p class="muted" id="world-lede">Índices de las bolsas de cada país medidos contra VTI (Vanguard Total Stock Market). La RS es el índice del país, convertido a dólares con el tipo de cambio diario, dividido entre VTI. Pulsa el nombre de un país para cargar sus industrias y acciones.</p>
+      <div class="tablewrap ind-wrap">
+        <table id="wtbl" class="rtbl"><thead><tr id="wthead"></tr></thead><tbody id="wtbody"></tbody></table>
+        <div class="empty" id="wempty" hidden></div>
+      </div>
+    </div>
+  </details>
+
   <section class="stats" aria-label="Resumen">
     <div class="stat"><div class="k">Último día de mercado</div><div class="v" id="st-date">—</div><div class="s" id="st-date-s">Sin datos</div></div>
     <div class="stat"><div class="k">Tickers que califican</div><div class="v" id="st-count">—</div><div class="s">Rupturas recientes de RS</div></div>
@@ -184,9 +196,19 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   <details class="panel sec-panel" id="sec-panel">
     <summary><h2 id="h-sec">Composición de la lista RS · rotación sectorial</h2></summary>
     <div class="sec-body">
-      <p class="muted">Acciones de cada sector en la lista RS en cada una de las últimas sesiones. En el eje horizontal, 1 es el último día con datos y 20 el más antiguo. Pulsa un sector de la leyenda para filtrar la tabla de líderes.</p>
+      <p class="muted">Porcentaje de las acciones de cada sector que están en la lista RS (nuevo máximo de RS de 250 sesiones frente al índice de referencia en las últimas 10 sesiones), en cada una de las últimas 20 sesiones. En el eje horizontal, 1 es el último día con datos y 20 el más antiguo. Pulsa un sector de la leyenda para filtrar la tabla de líderes.</p>
       <div class="chartbox" id="sectors"><p class="muted">Cargando distribución sectorial…</p></div>
       <div class="legend" id="legend"></div>
+    </div>
+  </details>
+
+  <details class="panel sec-panel" id="ind-chart-panel">
+    <summary><h2 id="h-ichart">Composición de la lista RS · rotación de industrias</h2></summary>
+    <div class="sec-body">
+      <p class="muted">Porcentaje de las acciones de cada industria que están en la lista RS en cada una de las últimas 20 sesiones. Solo aparecen las industrias con mayor porcentaje medio de acciones con RS alto en esas 20 sesiones. En el eje horizontal, 1 es el último día con datos y 20 el más antiguo. Pulsa una industria de la leyenda para filtrar la tabla de líderes.</p>
+      <div class="ind-tools" style="margin:10px 0 0"><div class="f" style="flex:0 0 auto;min-width:170px"><label for="ic-n">Industrias mostradas</label><select id="ic-n"><option value="5">Las 5 mejores</option><option value="7" selected>Las 7 mejores</option><option value="10">Las 10 mejores</option></select></div></div>
+      <div class="chartbox" id="ichart"><p class="muted">Cargando…</p></div>
+      <div class="legend" id="ilegend"></div>
     </div>
   </details>
 
@@ -202,7 +224,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0, con o sin máximo de RS previo"><input type="checkbox" id="i-neg"> Solo MACD 4h &lt; 0</label></div>
     <p class="dots-legend muted"><span class="ldot" style="background:#9fd8ff"></span>Nuevo máximo de RS de la industria (250 sesiones)<span class="ldot dark"></span>Nuevo máximo de precio de la industria (250 sesiones)<span class="ldot both"></span>Ambos a la vez<span class="macd" style="margin-left:22px">MACD 4h ▼</span>&nbsp;histograma 4 h &lt; 0 tras un máximo de RS<span class="macd neg" style="margin-left:16px">MACD 4h &lt; 0</span>&nbsp;histograma 4 h &lt; 0 sin máximo de RS previo</p>
     <div class="tablewrap ind-wrap">
-      <table id="itbl"><thead><tr id="ithead"></tr></thead><tbody id="itbody"></tbody></table>
+      <table id="itbl" class="rtbl"><thead><tr id="ithead"></tr></thead><tbody id="itbody"></tbody></table>
       <div class="empty" id="iempty" hidden></div>
     </div>
   </section>
@@ -235,7 +257,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     </div>
 
     <div class="tablewrap">
-      <table id="tbl"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
+      <table id="tbl" class="rtbl"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table>
       <div class="empty" id="empty" hidden></div>
     </div>
   </section>
@@ -289,16 +311,15 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"name",     label:"Empresa",             type:"str"},
     {k:"sector",   label:"Sector",              type:"str"},
     {k:"industry", label:"Industria",           type:"str"},
-    {k:"float",    label:"Float",               type:"num", r:1},
-    {k:"price",    label:"Precio",              type:"num", r:1},
     {k:"adr",      label:"ADR%",                type:"num", r:1},
-    {k:"vol10",    label:"Acc. medias (10d)",   type:"num", r:1},
-    {k:"value_usd",label:"Vol. medio $ (30d)",  type:"num", r:1},
     {k:"ago",      label:"Sesiones atrás",      type:"num", r:1},
     {k:"rs_ratio", label:"RS vs máx. 250s",     type:"num", r:1},
     {k:"above",    label:"Sobre máx. previo",   type:"num", r:1},
+    {k:"rt",       label:"Rating hoy",          type:"num", r:1, tip:"Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país."},
+    {k:"__r__",    label:"Rating · 10 s",       tip:"Evolución del rating de la acción en las últimas 10 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio."},
+    {k:"__p__",    label:"Precio · 10 s",       tip:"Variación del precio de la acción en las últimas 10 sesiones."},
     {k:"lead",     label:"RS antes que precio", type:"num", r:1},
-    {k:"macd",     label:"MACD 4h", type:"num", r:1}
+    {k:"macd",     label:"MACD 4h",             type:"num", r:1}
   ];
 
   const $ = id => document.getElementById(id);
@@ -306,7 +327,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   const nf0 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:0});
   const nf2 = new Intl.NumberFormat("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 
-  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", leadOnly:false, macdOnly:false, negOnly:false, iLead:false, iMacd:false, iNeg:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
+  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", icN:7, world:null, wSortKey:"rating", wSortDir:-1, leadOnly:false, macdOnly:false, negOnly:false, iLead:false, iMacd:false, iNeg:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
 
   // ---------- formato ----------
   function fmtBig(v){
@@ -425,57 +446,59 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("st-bench").textContent = meta.benchmark_name;
     $("st-bench-s").textContent = `Ticker ${meta.benchmark} · ${meta.currency}`;
     $("asof").textContent = "Datos a: " + new Date(meta.generated_at).toLocaleString("es-ES", {dateStyle:"medium", timeStyle:"short"});
-    renderSectors(); renderIndustries(); renderHead(); renderBody(); renderNotes();
+    renderSectors(); renderIndChart(); renderIndustries(); renderHead(); renderBody(); renderNotes();
   }
 
-  function sectorOrder(){
-    const tot = {};
-    (state.data.history || []).forEach(d => Object.entries(d.sectors).forEach(([s, n]) => tot[s] = (tot[s] || 0) + n));
-    state.data.rows.forEach(r => { if (!(r.sector in tot)) tot[r.sector] = 0; });
-    return Object.keys(tot).sort((a, b) => tot[b] - tot[a] || a.localeCompare(b));
-  }
-  const colorOf = (s, order) => PALETTE[order.indexOf(s) % PALETTE.length];
-
-  function niceStep(max){
-    const t = max / 5, p = Math.pow(10, Math.floor(Math.log10(t))), f = t / p;
-    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
-  }
-  function renderSectors(){
-    const h = state.data.history || [], order = sectorOrder();
-    const sel = $("f-sec");
-    sel.innerHTML = `<option value="">Todos</option>` + order.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
-    sel.value = state.sector;
-    if (!h.length) { $("sectors").innerHTML = `<p class="muted">Sin historial.</p>`; $("legend").innerHTML = ""; return; }
-    const n = h.length, W = 980, H = 380, L = 52, R = 24, T = 18, B = 66;
-    const vals = {}; order.forEach(s => vals[s] = h.map(d => d.sectors[s] || 0));
-    const maxV = Math.max(1, ...Object.values(vals).flat());
-    const step = Math.max(1, Math.ceil(niceStep(maxV))), top = Math.ceil(maxV / step) * step;
+  const nf1 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:1});
+  const avgPct = s => s.c.reduce((a, c) => a + (s.n ? c / s.n * 100 : 0), 0) / (s.c.length || 1);
+  function lineChart(box, legend, dates, series, yLabel, pressed){
+    const n = dates.length, W = 980, H = 380, L = 56, R = 24, T = 18, B = 66;
     const X = i => n === 1 ? (L + W - R) / 2 : L + i / (n - 1) * (W - L - R);
-    const Y = v => H - B - v / top * (H - T - B);
+    const Y = v => H - B - v / 100 * (H - T - B);
     let g = "";
-    for (let v = 0; v <= top; v += step) g += `<line x1="${L}" y1="${Y(v).toFixed(1)}" x2="${W - R}" y2="${Y(v).toFixed(1)}" stroke="#223049"/><text x="${L - 9}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" fill="#8394ad" font-size="12">${v}</text>`;
+    for (let v = 0; v <= 100; v += 20) g += `<line x1="${L}" y1="${Y(v).toFixed(1)}" x2="${W - R}" y2="${Y(v).toFixed(1)}" stroke="#223049"/><text x="${L - 9}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" fill="#8394ad" font-size="12">${v}%</text>`;
     g += `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#3a4b69"/>`;
-    h.forEach((d, i) => { g += `<line x1="${X(i).toFixed(1)}" y1="${H - B}" x2="${X(i).toFixed(1)}" y2="${H - B + 5}" stroke="#3a4b69"/><text x="${X(i).toFixed(1)}" y="${H - B + 20}" text-anchor="middle" fill="#b7c4d8" font-size="12.5">${n - i}</text>`; });
-    g += `<text x="${((L + W - R) / 2).toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="#8394ad" font-size="12.5">Sesiones, contando hacia atrás (1 = último día con datos: ${esc(fmtDateLong(h[n - 1].date))})</text>`;
-    g += `<text transform="rotate(-90)" x="${(-(T + H - B) / 2).toFixed(1)}" y="15" text-anchor="middle" fill="#8394ad" font-size="12.5">Acciones en la lista RS</text>`;
-    order.forEach((s, k) => {
+    dates.forEach((d, i) => { g += `<line x1="${X(i).toFixed(1)}" y1="${H - B}" x2="${X(i).toFixed(1)}" y2="${H - B + 5}" stroke="#3a4b69"/><text x="${X(i).toFixed(1)}" y="${H - B + 20}" text-anchor="middle" fill="#b7c4d8" font-size="12.5">${n - i}</text>`; });
+    g += `<text x="${((L + W - R) / 2).toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="#8394ad" font-size="12.5">Sesiones, contando hacia atrás (1 = último día con datos: ${esc(fmtDateLong(dates[n - 1]))})</text>`;
+    g += `<text transform="rotate(-90)" x="${(-(T + H - B) / 2).toFixed(1)}" y="15" text-anchor="middle" fill="#8394ad" font-size="12.5">${esc(yLabel)}</text>`;
+    series.forEach((s, k) => {
       const col = PALETTE[k % PALETTE.length], dash = k >= PALETTE.length ? ' stroke-dasharray="6 4"' : "";
-      const pts = vals[s].map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-      const dots = vals[s].map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="${col}"><title>${esc(s)} · sesión ${n - i} (${fmtDate(h[i].date)}): ${v} ${v === 1 ? "acción" : "acciones"}</title></circle>`).join("");
-      g += `<g class="sline" data-s="${esc(s)}"><polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"${dash} points="${pts}"/>${dots}</g>`;
+      const pct = s.c.map(c => s.n ? c / s.n * 100 : 0);
+      const pts = pct.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+      const dots = pct.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="${col}"><title>${esc(s.name)} · sesión ${n - i} (${fmtDate(dates[i])}): ${s.c[i]} de ${s.n} acciones (${nf1.format(v)}%)</title></circle>`).join("");
+      g += `<g class="sline" data-s="${esc(s.name)}"><polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"${dash} points="${pts}"/>${dots}</g>`;
     });
-    $("sectors").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Acciones por sector en la lista RS en las últimas ${n} sesiones">${g}</svg>`;
-    $("legend").innerHTML = order.map((s, k) =>
-      `<button class="chip" type="button" data-s="${esc(s)}" aria-pressed="${state.sector === s}"><span class="dot" style="background:${PALETTE[k % PALETTE.length]}"></span>${esc(s)}</button>`).join("");
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(yLabel)} en las últimas ${n} sesiones">${g}</svg>`;
+    legend.innerHTML = series.map((s, k) =>
+      `<button class="chip" type="button" data-s="${esc(s.name)}" aria-pressed="${pressed(s.name)}"><span class="dot" style="background:${PALETTE[k % PALETTE.length]}"></span>${esc(s.name)}<span class="avg">${nf0.format(avgPct(s))}%</span></button>`).join("");
   }
-  function highlightSector(s){
-    document.querySelectorAll("#sectors .sline").forEach(g => { g.style.opacity = (!s || g.dataset.s === s) ? "1" : "0.14"; });
+  function highlightIn(box, s){
+    box.querySelectorAll(".sline").forEach(g => { g.style.opacity = (!s || g.dataset.s === s) ? "1" : "0.14"; });
+  }
+  const oldData = "Este archivo de datos es anterior a esta versión. Vuelve a ejecutar el escáner de este país en GitHub Actions.";
+  function renderSectors(){
+    const sh = state.data.sector_hist, sel = $("f-sec");
+    const names = new Set(state.data.rows.map(r => r.sector));
+    if (sh) Object.keys(sh.sectors).forEach(s => names.add(s));
+    sel.innerHTML = `<option value="">Todos</option>` + [...names].sort((a, b) => a.localeCompare(b, "es")).map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    sel.value = state.sector;
+    if (!sh || !Object.keys(sh.sectors).length) { $("sectors").innerHTML = `<p class="muted">${oldData}</p>`; $("legend").innerHTML = ""; return; }
+    const series = Object.entries(sh.sectors).map(([name, d]) => ({name, n: d.n, c: d.c})).sort((a, b) => avgPct(b) - avgPct(a));
+    lineChart($("sectors"), $("legend"), sh.dates, series, "% de acciones del sector en la lista RS", s => state.sector === s);
+  }
+  function renderIndChart(){
+    const inds = (state.data.industries || []).filter(r => r.hc && r.hn >= 3);
+    const dates = state.data.sector_hist ? state.data.sector_hist.dates : null;
+    if (!inds.length || !dates) { $("ichart").innerHTML = `<p class="muted">${oldData}</p>`; $("ilegend").innerHTML = ""; return; }
+    const series = inds.map(r => ({name: r.industry, n: r.hn, c: r.hc})).sort((a, b) => avgPct(b) - avgPct(a)).slice(0, state.icN);
+    lineChart($("ichart"), $("ilegend"), dates, series, "% de acciones de la industria en la lista RS", s => state.industry === s);
   }
 
   function renderHead(){
     $("thead").innerHTML = COLS.map(c => {
+      if (c.k.startsWith("__")) return `<th scope="col" style="cursor:default" title="${esc(c.tip || "")}">${esc(c.label)}</th>`;
       const on = state.sortKey === c.k;
-      return `<th class="${c.r ? "r" : ""}" data-k="${c.k}" scope="col" aria-sort="${on ? (state.sortDir === 1 ? "ascending" : "descending") : "none"}" tabindex="0">${esc(c.label)} <span class="ar">${on ? (state.sortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
+      return `<th class="${c.r ? "r" : ""}" data-k="${c.k}" title="${esc(c.tip || "")}" scope="col" aria-sort="${on ? (state.sortDir === 1 ? "ascending" : "descending") : "none"}" tabindex="0">${esc(c.label)} <span class="ar">${on ? (state.sortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
     }).join("");
   }
 
@@ -486,6 +509,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     else { pill.hidden = true; pill.innerHTML = ""; }
     $("st-count").textContent = nf0.format(rows.length);
     $("legend").querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === state.sector)));
+    $("ilegend").querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === state.industry)));
     const e = $("empty");
     if (!rows.length) {
       $("tbody").innerHTML = "";
@@ -503,14 +527,13 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="name" title="${esc(r.name)}">${esc(r.name)}</td>
         <td class="sec" title="${esc(r.sector)}">${esc(r.sector)}</td>
         <td class="sec" title="${esc(r.industry)}">${esc(r.industry || "—")}</td>
-        <td class="r">${r.float == null ? "—" : fmtBig(r.float)}</td>
-        <td class="r">${fmtPrice(r.price)}</td>
         <td class="r">${fmtPct(r.adr)}</td>
-        <td class="r">${fmtBig(r.vol10)}</td>
-        <td class="r">${fmtUsd(r.value_usd)}</td>
         <td class="r">${ago}</td>
         <td class="r">${ratio}</td>
         <td class="r">${r.above == null ? "—" : "+" + nf2.format(r.above) + "%"}</td>
+        <td class="r">${r.rt == null ? "—" : `<span class="rt" style="background:${ratingBg(r.rt)}">${r.rt}</span>`}</td>
+        <td>${ratingChart({ratings: r.rts, hr: r.hr, hp: r.hp})}</td>
+        <td>${priceChart({px: r.px})}</td>
         <td class="r">${leadCell(r.lead, r.dp, "la acción")}</td>
         <td class="r">${macdCell(r.mn, r.md, r.mr, "la acción")}</td>
       </tr>`;
@@ -525,6 +548,8 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <p>Una acción califica cuando su RS es estrictamente mayor que el valor más alto de RS de las ${m.lookback} sesiones de mercado anteriores. La sesión actual se excluye de esa comparación. Aparece en la lista si tuvo al menos una ruptura en las últimas ${m.window} sesiones completadas. Esto identifica líderes de fuerza relativa a vigilar; no es una señal de entrada.</p>
       <p>Filtros por defecto de este país: precio superior a ${loc(d.price)}; volumen medio en dólares (30 días) superior a ${fmtUsd(d.value_usd)} equivalentes; volumen medio de ${fmtBig(d.vol10)} acciones en 10 días; ADR% de ${m.adr_period} periodos superior a ${d.adr}%. Puedes rebajarlos en los campos de filtro hasta ${loc(f.price)}, ${fmtUsd(f.value_usd)}, ${fmtBig(f.vol10)} acciones y ${f.adr}% de ADR; por debajo de eso el escáner ya no guarda la acción. El volumen en dólares se calcula como la media simple de 30 días del cierre multiplicada por la media de 30 días del volumen, convertida con 1 ${esc(m.currency)} ≈ ${m.usd_per_unit.toPrecision(3)} USD.</p>
       <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 10 s» muestra el rating de las últimas ${m.window} sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. «Precio · 10 s» es el cambio de ese índice igual ponderado en esas sesiones, y «Tendencia 60 s» es su línea RS en 60 sesiones. «En lista RS2», «En lista RS5» y «En lista RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en las últimas 2, 5 y 10 sesiones; cada una incluye siempre a la anterior. Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS, con las mismas columnas que la tabla de industrias: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «En lista RS2/RS5/RS10» muestra ✓ si esa acción hizo un nuevo máximo de RS en las últimas 2, 5 o 10 sesiones (pasa el ratón por la ✓ para ver hace cuántas); los gráficos de rating y precio de 10 sesiones y la tendencia de 60 sesiones se leen igual que en la industria; «1 d», «5 d» y «20 d» son el cambio de la línea RS de la acción.</p>
+      <p><strong>Rotación sectorial e industrias.</strong> El porcentaje de un sector (o industria) en cada sesión es el número de sus acciones líquidas que estaban en la lista RS ese día (nuevo máximo de RS de ${m.lookback} sesiones en las últimas ${m.window} sesiones) dividido entre el total de acciones líquidas del sector o industria con historial suficiente (mínimo 3). El gráfico de industrias muestra las que tienen mayor porcentaje medio en las últimas 20 sesiones; por defecto las 7 primeras, y puedes elegir 5 o 10.</p>
+      <p><strong>Índices del mundo.</strong> Para cada país se usa su índice de referencia (el mismo benchmark de ese país), convertido a dólares con el tipo de cambio diario de Yahoo Finance, y se divide entre VTI para obtener su línea RS. El rating 1-99 compara los índices entre sí; el resto de columnas se calculan igual que en las industrias, tomando como calendario las sesiones de VTI.</p>
       <p><strong>MACD 4h.</strong> Se calcula el histograma del MACD (12, 26, 9, sobre el cierre) en 4 horas de cada acción y de cada industria (sobre su índice igual ponderado). Si es negativo hoy, la celda muestra «MACD 4h &lt; 0» en gris y desde cuándo. Si además hubo un nuevo máximo de RS (los puntos azules del gráfico de rating, calculados con cierres diarios) en alguna de las últimas ${m.window} sesiones, en un día anterior a aquel en que el histograma pasó a negativo, la etiqueta pasa a ámbar: «MACD 4h ▼ hace N s», donde N son las sesiones desde ese cruce («hoy» si cruzó hoy). Es la fase de retroceso tras un máximo de RS. Las barras de 4 h se construyen con velas de 1 h agrupando 4 velas consecutivas desde la apertura de cada sesión; en EEUU coinciden con las de 4 H de TradingView (9:30-13:30 y 13:30-16:00), pero en otras bolsas el reparto de horas puede diferir algo. Si falta el histórico de 1 h de una acción, no se calcula. También está en la lista de líderes, con casillas de filtro y orden por columna.</p>
       <p><strong>RS antes que precio.</strong> Una acción o industria se marca cuando su línea RS hace un nuevo máximo de ${m.lookback} sesiones en un día en que su precio no hace nuevo máximo, y el precio sigue sin hacerlo desde entonces. Es la señal de que la fuerza relativa se adelanta al precio. El texto «RS ▲ hace N s» indica hace cuántas sesiones fue el último máximo de RS, y al pasar el ratón se ve cuánto está el precio por debajo de su máximo. Desaparece cuando el precio confirma con su propio nuevo máximo. En la tabla de industrias se calcula con el índice igual ponderado de la industria.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
@@ -572,8 +597,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   const macdKey = o => o.mr != null ? o.md * 100 + o.mn : (o.mn > 0 ? 2000 + (o.md ?? 99) * 20 + o.mn : 9999);
   const on = v => v === 1 || v === "1" || v === true;
   function ratingChart(r){
-    const a = r.ratings, n = a.length;
-    if (n < 2) return "";
+    const a = r.ratings;
+    if (!a || a.length < 2) return `<span class="muted">—</span>`;
+    const n = a.length;
     const w = 104, h = 34, pad = 7;
     let mn = Math.min(...a), mx = Math.max(...a);
     if (mx - mn < 8) { const c = (mx + mn) / 2; mn = c - 4; mx = c + 4; }
@@ -711,12 +737,81 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     if (!rows.length) { $("itbody").innerHTML = `<tr><td colspan="${ICOLS.length}" class="empty">Ninguna industria coincide con la búsqueda.</td></tr>`; }
   }
 
+  // ---------- índices del mundo vs VTI ----------
+  const REGION = Object.fromEntries(COUNTRIES.map(c => [c.code, c.region]));
+  const WCOLS = [
+    {k:"rank",   label:"#", num:1},
+    {k:"name",   label:"Índice", str:1},
+    {k:"region", label:"Región", str:1},
+    {k:"q2",     label:"En lista RS2",  num:1, tip:"✓ si la RS del índice (índice ÷ VTI) hizo un nuevo máximo de 250 sesiones en las últimas 2 sesiones."},
+    {k:"q5",     label:"En lista RS5",  num:1, tip:"✓ si la RS del índice hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones."},
+    {k:"q10",    label:"En lista RS10", num:1, tip:"✓ si la RS del índice hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones."},
+    {k:"rating", label:"Rating hoy",    num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre los índices de todos los países."},
+    {k:"__r__",  label:"Rating · 10 s", tip:"Evolución del rating del índice en las últimas 10 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio."},
+    {k:"__p__",  label:"Precio · 10 s", tip:"Variación del precio del índice (en dólares) en las últimas 10 sesiones."},
+    {k:"leadS",  label:"RS antes que precio", num:1, tip:"Nuevo máximo de RS del índice sin que su precio haya hecho nuevo máximo todavía."},
+    {k:"macdS",  label:"MACD 4h",       num:1, tip:"Histograma del MACD en 4 horas (12, 26, 9) del índice por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas. Gris «< 0»: sin ese máximo de RS previo."},
+    {k:"__s__",  label:"Tendencia 60 s", tip:"Línea RS del índice (índice ÷ VTI) en 60 sesiones. Verde: sube. Rojo: baja."}
+  ];
+  const chkCell = (ago, lim) => ago != null && ago <= lim
+    ? `<span class="pos" title="${ago === 0 ? "Nuevo máximo de RS hoy" : "Nuevo máximo de RS hace " + ago + " s"}">✓</span>` : `<span class="muted">—</span>`;
+  async function loadWorld(bust){
+    try {
+      const r = await fetch(`data/world.json${bust ? "?t=" + Date.now() : ""}`, {cache: bust ? "no-store" : "default"});
+      if (!r.ok) throw new Error(r.status);
+      state.world = await r.json();
+    } catch (e) { state.world = null; }
+    renderWorld();
+  }
+  function worldRows(){
+    const w = state.world;
+    const all = w.rows.map((r, i) => ({...r, rank: i + 1, region: REGION[r.code] || "", ratings: r.rating, rating: r.rating[r.rating.length - 1],
+      q2: r.ago != null && r.ago <= 1 ? 1 : 0, q5: r.ago != null && r.ago <= 4 ? 1 : 0, q10: r.ago != null ? 1 : 0,
+      leadS: r.lead ?? 99, macdS: macdKey(r), label: `${r.flag} ${r.name}`}));
+    const k = state.wSortKey, dir = state.wSortDir;
+    all.sort((a, b) => {
+      const x = k === "name" ? a.label : a[k], y = k === "name" ? b.label : b[k];
+      const c = (typeof x === "string") ? x.localeCompare(y, "es") : (x - y);
+      return (c * dir) || (a.rank - b.rank);
+    });
+    return all;
+  }
+  function renderWorld(){
+    const w = state.world, head = $("wthead"), body = $("wtbody"), e = $("wempty");
+    if (!w || !w.rows || !w.rows.length) {
+      head.innerHTML = ""; body.innerHTML = ""; e.hidden = false;
+      e.innerHTML = `<strong>Sin datos de índices</strong>Ejecuta el escáner (<code>python scanner.py</code>) o lanza el workflow de GitHub Actions: genera el archivo <code>data/world.json</code>.`;
+      return;
+    }
+    e.hidden = true;
+    const days = (w.dates || []).map(fmtDate);
+    const noUsd = w.rows.filter(r => !r.usd).map(r => r.name);
+    $("world-lede").textContent = `Índices de las bolsas de cada país medidos contra VTI (Vanguard Total Stock Market), datos a ${fmtDateLong(w.meta.last_date)}. La RS es el índice del país, convertido a dólares con el tipo de cambio diario, dividido entre VTI.` + (noUsd.length ? ` Sin conversión a dólares (no se pudo obtener el tipo de cambio): ${noUsd.join(", ")}.` : "") + ` Pulsa el nombre de un país para cargar sus industrias y acciones.`;
+    head.innerHTML = WCOLS.map(c => {
+      if (c.k.startsWith("__")) return `<th scope="col" style="cursor:default" title="${esc(c.tip || "")}">${esc(c.label)}</th>`;
+      const on = state.wSortKey === c.k;
+      return `<th class="${c.num ? "num" : ""}" data-k="${c.k}" title="${esc(c.tip || "")}" scope="col" tabindex="0" aria-sort="${on ? (state.wSortDir === 1 ? "ascending" : "descending") : "none"}">${esc(c.label)} <span class="ar">${on ? (state.wSortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
+    }).join("");
+    body.innerHTML = worldRows().map(r => `<tr>
+      <td class="num muted">${r.rank}</td>
+      <td><button type="button" class="indbtn" data-code="${esc(r.code)}" title="Cargar las industrias y acciones de ${esc(r.name)}">${esc(r.flag)} ${esc(r.name)}</button><span class="ex">${esc(r.index)}${r.usd ? "" : " · moneda local"}</span></td>
+      <td class="sec">${esc(r.region)}</td>
+      <td class="num">${chkCell(r.ago, 1)}</td><td class="num">${chkCell(r.ago, 4)}</td><td class="num">${chkCell(r.ago, 9)}</td>
+      <td class="num"><span class="rk">${r.rating}</span></td>
+      <td>${ratingChart({ratings: r.ratings, hr: r.hr, hp: r.hp})}</td>
+      <td>${priceChart({px: r.px})}</td>
+      <td class="num">${leadCell(r.lead, r.dp, "el índice")}</td>
+      <td class="num">${macdCell(r.mn, r.md, r.mr, "el índice")}</td>
+      <td>${spark(r.sp)}</td>
+    </tr>`).join("");
+  }
+
   // ---------- acciones ----------
   function csvCell(v){ v = v == null ? "" : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
   function downloadCsv(){
     const rows = visibleRows(), m = state.data.meta;
-    const head = ["ticker","empresa","sector","industria","float","precio_"+m.currency,"adr_pct","acc_medias_10d","vol_medio_usd_30d","sesiones_atras","rs_vs_max_250","sobre_max_previo_pct","rs_antes_que_precio_sesiones","macd4h_negativo_desde_sesiones"];
-    const lines = [head.join(",")].concat(rows.map(r => [r.t, r.name, r.sector, r.industry, r.float, r.price, r.adr, r.vol10, r.value_usd, r.ago, r.rs_ratio, r.above, r.lead, r.mr != null ? r.md : ""].map(csvCell).join(",")));
+    const head = ["ticker","empresa","sector","industria","float","precio_"+m.currency,"adr_pct","acc_medias_10d","vol_medio_usd_30d","sesiones_atras","rs_vs_max_250","sobre_max_previo_pct","rs_antes_que_precio_sesiones","macd4h_negativo_desde_sesiones","rating_hoy"];
+    const lines = [head.join(",")].concat(rows.map(r => [r.t, r.name, r.sector, r.industry, r.float, r.price, r.adr, r.vol10, r.value_usd, r.ago, r.rs_ratio, r.above, r.lead, r.mr != null ? r.md : "", r.rt].map(csvCell).join(",")));
     const blob = new Blob(["\ufeff" + lines.join("\n")], {type:"text/csv;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `rs-leaders-${state.code}-${m.last_date}.csv`;
@@ -738,17 +833,36 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   // ---------- eventos ----------
   function bind(){
     $("thead").addEventListener("click", e => {
-      const th = e.target.closest("th"); if (!th) return;
+      const th = e.target.closest("th"); if (!th || !th.dataset.k) return;
       const k = th.dataset.k;
       if (state.sortKey === k) state.sortDir *= -1;
       else { state.sortKey = k; state.sortDir = COLS.find(c => c.k === k).type === "str" ? 1 : ((k === "ago" || k === "lead" || k === "macd") ? 1 : -1); }
       renderHead(); renderBody();
     });
     $("thead").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); } });
-    $("legend").addEventListener("mouseover", e => { const b = e.target.closest(".chip"); highlightSector(b ? b.dataset.s : null); });
-    $("legend").addEventListener("mouseleave", () => highlightSector(null));
-    $("sectors").addEventListener("mouseover", e => { const g = e.target.closest(".sline"); highlightSector(g ? g.dataset.s : null); });
-    $("sectors").addEventListener("mouseleave", () => highlightSector(null));
+    [["legend", "sectors"], ["ilegend", "ichart"]].forEach(([lg, bx]) => {
+      $(lg).addEventListener("mouseover", e => { const b = e.target.closest(".chip"); highlightIn($(bx), b ? b.dataset.s : null); });
+      $(lg).addEventListener("mouseleave", () => highlightIn($(bx), null));
+      $(bx).addEventListener("mouseover", e => { const g = e.target.closest(".sline"); highlightIn($(bx), g ? g.dataset.s : null); });
+      $(bx).addEventListener("mouseleave", () => highlightIn($(bx), null));
+    });
+    $("ilegend").addEventListener("click", e => {
+      const b = e.target.closest(".chip"); if (!b) return;
+      state.industry = state.industry === b.dataset.s ? "" : b.dataset.s; renderBody();
+    });
+    $("wthead").addEventListener("click", e => {
+      const th = e.target.closest("th[data-k]"); if (!th || !state.world) return;
+      const k = th.dataset.k;
+      if (state.wSortKey === k) state.wSortDir *= -1;
+      else { state.wSortKey = k; state.wSortDir = (k === "name" || k === "region" || k === "rank" || k === "leadS" || k === "macdS") ? 1 : -1; }
+      renderWorld();
+    });
+    $("wthead").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("th[data-k]")) { e.preventDefault(); e.target.click(); } });
+    $("wtbody").addEventListener("click", e => {
+      const b = e.target.closest(".indbtn[data-code]"); if (!b) return;
+      loadCountry(b.dataset.code); document.querySelector(".stats").scrollIntoView({behavior:"smooth", block:"start"});
+    });
+    $("ic-n").addEventListener("change", e => { state.icN = parseInt(e.target.value, 10) || 7; renderIndChart(); });
     $("legend").addEventListener("click", e => {
       const b = e.target.closest(".chip"); if (!b) return;
       state.sector = state.sector === b.dataset.s ? "" : b.dataset.s;
@@ -793,7 +907,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("b-reset").addEventListener("click", () => { state.leadOnly = false; $("f-lead").checked = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.industry = ""; state.sector = ""; state.q = ""; $("f-q").value = ""; $("f-sec").value = ""; resetFilters(); renderBody(); });
     $("b-copy").addEventListener("click", () => state.data && copyTickers());
     $("b-csv").addEventListener("click", () => state.data && downloadCsv());
-    $("b-refresh").addEventListener("click", async () => { await loadCountry(state.code, true); if (state.data) toast("Datos actualizados"); });
+    $("b-refresh").addEventListener("click", async () => { loadWorld(true); await loadCountry(state.code, true); if (state.data) toast("Datos actualizados"); });
     window.addEventListener("hashchange", () => {
       const h = location.hash.replace("#", "").toLowerCase();
       if (h !== state.code && COUNTRIES.some(c => c.code === h)) loadCountry(h);
@@ -803,6 +917,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   buildCountrySelect();
   bind();
   loadCountry(initialCountry());
+  loadWorld();
 })();
 </script>
 </body>

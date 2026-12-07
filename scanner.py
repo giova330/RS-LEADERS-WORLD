@@ -488,7 +488,8 @@ def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
             "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"],
-            "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None}
+            "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None,
+            "hist": m["hist"]}
 
 
 def add_ratings(stk):
@@ -582,7 +583,10 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
         q2 = sum(1 for a in agos if a <= 1)
         rsn = rs / base * 100
         sectors = [info[x]["sector"] for x in groups[ind]]
+        hs = [stk[x]["hist"] for x in groups[ind] if stk and x in stk and stk[x].get("hist")]
+        hc = [sum(1 for hh in hs if hh[i]) for i in range(HISTORY)] if hs else None
         out.append({
+            "hn": len(hs), "hc": hc,
             "industry": ind,
             "sector": max(set(sectors), key=sectors.count),
             "n": len(groups[ind]),
@@ -606,6 +610,134 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
     for r in out:
         r.pop("_d20")
     return out
+
+
+def sector_history(stk, info):
+    """Por sector: nº de acciones líquidas (n) y, para cada una de las últimas HISTORY sesiones,
+    cuántas estaban en la lista RS (c). El porcentaje es c / n."""
+    out = {}
+    for y, v in stk.items():
+        sec = info[y]["sector"]
+        d = out.setdefault(sec, {"n": 0, "c": [0] * HISTORY})
+        d["n"] += 1
+        for i, ok in enumerate(v["hist"][-HISTORY:]):
+            if ok:
+                d["c"][i] += 1
+    return {k: d for k, d in out.items() if d["n"] >= 3 and k != "Otros"}
+
+
+def index_table(items, vti, h4=None):
+    """Ranking de índices bursátiles por RS frente a VTI.
+
+    items: lista de dicts {code, px}; px = Serie del índice (en USD si hay tipo de cambio)
+    alineada al calendario de VTI. Mismo cálculo que las industrias: línea RS = índice / VTI,
+    rating 1-99 (percentil entre los índices) con la ponderación 40/20/20/20, máximos de RS y de
+    precio de las últimas WINDOW sesiones, RS antes que precio y MACD 4h.
+    """
+    if len(vti) < 252 + WINDOW + 2:
+        return []
+    lines, scores, extra = {}, {}, {}
+    for it in items:
+        px = it["px"]
+        if px is None or len(px) != len(vti):
+            continue
+        rs = (px / vti).astype(float)
+        if not np.isfinite(rs.iloc[-(252 + WINDOW):]).all():
+            continue
+        sc = []
+        for o in range(WINDOW):
+            a = rs.iloc[-1 - o]
+            sc.append(0.4 * (a / rs.iloc[-1 - o - 63] - 1) + 0.2 * (a / rs.iloc[-1 - o - 126] - 1)
+                      + 0.2 * (a / rs.iloc[-1 - o - 189] - 1) + 0.2 * (a / rs.iloc[-1 - o - 252] - 1))
+        prior_rs = rs.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
+        prior_px = px.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
+        hr = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
+        hp = (px > prior_px).iloc[-WINDOW:].astype(int).tolist()
+        pxw = px.iloc[-WINDOW:]
+        base = float(rs.iloc[-253])
+        last_hr = [i for i, v in enumerate(hr) if v]
+        mn, md, mr = macd4h_signal((h4 or {}).get(it["code"]), vti.index, hr)
+        lines[it["code"]], scores[it["code"]] = rs, sc
+        extra[it["code"]] = {
+            "hr": hr, "hp": hp, "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
+            "sp": [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]],
+            "ago": (WINDOW - 1 - last_hr[-1]) if last_hr else None,
+            "lead": lead_signal(hr, hp),
+            "dp": round(float(px.iloc[-1] / px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
+            "mn": mn, "md": md, "mr": mr,
+        }
+    if not lines:
+        return []
+    sdf = pd.DataFrame(scores).T
+    rating = (sdf.rank(pct=True) * 98 + 1).round().astype(int)
+    by = {it["code"]: it for it in items}
+    out = []
+    for code in lines:
+        it = by[code]
+        out.append({"code": code, "name": it["name"], "flag": it.get("flag", ""), "index": it["index"],
+                    "ticker": it["ticker"], "usd": it["usd"],
+                    "rating": [int(rating.loc[code, o]) for o in range(WINDOW - 1, -1, -1)],
+                    **extra[code]})
+    out.sort(key=lambda r: -r["rating"][-1])
+    return out
+
+
+def fx_history(cur):
+    """USD por 1 unidad de moneda local, serie diaria (2 años), o None."""
+    if cur == "USD" or cur not in FX_LIVE:
+        return None
+    tk, inv, _scale = FX_LIVE[cur]
+    h = yf.Ticker(tk).history(period="2y")
+    if h is None or h.empty:
+        return None
+    s = norm_index(h)["Close"].dropna()
+    return (1.0 / s) if inv else s
+
+
+def run_world(out_dir, now_utc):
+    """Índices de todos los países frente a VTI -> data/world.json"""
+    log("\n== Índices del mundo vs VTI ==")
+    h = yf.Ticker("VTI").history(period="2y", auto_adjust=True)
+    if h is None or h.empty:
+        log("  ! VTI sin datos")
+        return
+    vti = norm_index(h)["Close"].dropna()
+    local = now_utc.astimezone(ZoneInfo("America/New_York"))
+    if len(vti) and vti.index[-1].date() == local.date() and local.hour + local.minute / 60 < 16.25:
+        vti = vti.iloc[:-1]
+    items, h4, fxc = [], {}, {}
+    for code, cfg in COUNTRIES.items():
+        try:
+            hh = yf.Ticker(cfg["bench"]).history(period="2y", auto_adjust=True)
+            if hh is None or hh.empty:
+                log(f"  - {code}: {cfg['bench']} sin datos")
+                continue
+            ser = norm_index(hh)["Close"].dropna().reindex(vti.index).ffill(limit=3)
+            usd = False
+            if cfg["cur"] != "USD":
+                if cfg["cur"] not in fxc:
+                    fxc[cfg["cur"]] = fx_history(cfg["cur"])
+                fx = fxc[cfg["cur"]]
+                if fx is not None:
+                    ser = ser * fx.reindex(vti.index).ffill(limit=5)
+                    usd = True
+            else:
+                usd = True
+            items.append({"code": code, "name": cfg["name"], "flag": cfg["flag"], "index": cfg["bench_name"],
+                          "ticker": cfg["bench"], "px": ser, "usd": usd})
+            b = download_intraday([cfg["bench"]], cfg["tz"], vti.index[-1])
+            if cfg["bench"] in b:
+                h4[code] = b[cfg["bench"]]
+        except Exception as e:  # noqa: BLE001
+            log(f"  ! {code}: {e}")
+    rows = index_table(items, vti, h4)
+    meta = {"benchmark": "VTI", "benchmark_name": "VTI (Vanguard Total Stock Market)",
+            "last_date": vti.index[-1].strftime("%Y-%m-%d"), "window": WINDOW, "lookback": LOOKBACK,
+            "generated_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    dates = [d.strftime("%Y-%m-%d") for d in vti.index[-WINDOW:]]
+    with open(os.path.join(out_dir, "world.json"), "w", encoding="utf-8") as f:
+        json.dump({"meta": meta, "dates": dates, "rows": rows}, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"  -> {len(rows)} índices · último día {meta['last_date']}")
 
 
 def clean(v, nd=4):
@@ -670,9 +802,13 @@ def run_country(code, cfg, usd, now_utc):
     sess = bench.index
     for ysym, v in stk.items():
         v["mn"], v["md"], v["mr"] = macd4h_signal(h4.get(ysym), sess, v["hr"])
-    sig = {uni[y]["t"]: (v["mn"], v["md"], v["mr"]) for y, v in stk.items()}
-    for r in rows:                                    # lista de líderes: mismas señales por acción
-        r["mn"], r["md"], r["mr"] = sig.get(r["t"], (None, None, None))
+    by_t = {uni[y]["t"]: v for y, v in stk.items()}
+    for r in rows:                                    # lista de líderes: rating, gráficos y señales por acción
+        v = by_t.get(r["t"])
+        if v:
+            r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], px=v["px"])
+        else:
+            r.update(mn=None, md=None, mr=None)
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
     ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-WINDOW:]]
 
@@ -688,6 +824,7 @@ def run_country(code, cfg, usd, now_utc):
     }
     log(f"  -> {len(rows)} acciones califican · {len(industries)} industrias · último día {dates[-1]}")
     return {"meta": meta, "rows": rows, "history": history,
+            "sector_hist": {"dates": dates, "sectors": sector_history(stk, uni)},
             "industry_dates": ind_dates, "industries": industries}
 
 
@@ -696,6 +833,7 @@ def main():
     ap.add_argument("--countries", default="", help="códigos separados por coma (vacío = todos)")
     ap.add_argument("--out", default="data")
     ap.add_argument("--no-live-fx", action="store_true")
+    ap.add_argument("--no-world", action="store_true", help="no calcular los índices del mundo vs VTI")
     args = ap.parse_args()
 
     codes = [c.strip().lower() for c in args.countries.split(",") if c.strip()] or list(COUNTRIES)
@@ -734,6 +872,11 @@ def main():
 
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=1)
+    if not args.no_world:
+        try:
+            run_world(args.out, now_utc)
+        except Exception as e:  # noqa: BLE001
+            log(f"  ! índices del mundo: {e}")
     log(f"\nHecho: {ok}/{len(codes)} países actualizados")
     if ok == 0:
         sys.exit(1)
