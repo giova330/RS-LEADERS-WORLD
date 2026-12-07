@@ -3,31 +3,31 @@
   "name": "España",
   "last_date": "2026-12-07",
   "qualifying": 2,
-  "generated_at": "2026-12-07T20:13:36Z"
+  "generated_at": "2026-12-07T21:01:56Z"
  },
  "us": {
   "name": "Estados Unidos",
   "last_date": "2026-12-04",
-  "qualifying": 143,
-  "generated_at": "2026-12-07T20:13:36Z"
+  "qualifying": 145,
+  "generated_at": "2026-12-07T21:01:56Z"
  },
  "de": {
   "name": "Alemania",
   "last_date": "2026-12-07",
   "qualifying": 9,
-  "generated_at": "2026-12-07T20:13:36Z"
+  "generated_at": "2026-12-07T21:01:56Z"
  },
  "it": {
   "name": "Italia",
   "last_date": "2026-12-07",
   "qualifying": 14,
-  "generated_at": "2026-12-07T20:13:36Z"
+  "generated_at": "2026-12-07T21:01:56Z"
  },
  "fr": {
   "name": "Francia",
   "last_date": "2026-12-07",
   "qualifying": 7,
-  "generated_at": "2026-12-07T20:13:36Z"
+  "generated_at": "2026-12-07T21:01:56Z"
  },
  "ca": {
   "name": "Canadá",
