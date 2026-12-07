@@ -375,16 +375,17 @@ def download_intraday(symbols, tz, last_date, chunk=100):
     return out
 
 
-def macd4h_signal(close4h, sess_dates, hr):
-    """Histograma MACD (12, 26, 9) en 4 h por debajo de 0 tras un máximo de RS.
+def macd4h_signal(close4h, dates, hr):
+    """Histograma MACD (12, 26, 9) en 4 h: por debajo de 0 y, además, tras un máximo de RS.
 
-    close4h: cierres de 4 h (Serie con índice (día, bloque)); sess_dates: fechas de las últimas
-    WINDOW sesiones diarias (de la más antigua a hoy); hr: máximos de RS de esas sesiones (0/1).
+    close4h: cierres de 4 h (Serie con índice (día, bloque)); dates: fechas de las sesiones diarias
+    (el índice del benchmark, de la más antigua a hoy); hr: máximos de RS de las últimas
+    len(hr) sesiones (0/1).
     Devuelve (mn, md, mr):
-      mn = barras de 4 h seguidas con el histograma < 0 hasta la última barra.
+      mn = barras de 4 h seguidas con el histograma < 0 hasta la última barra (0 si es >= 0).
       md = hace cuántas sesiones empezó esa racha negativa (0 = hoy).
       mr = hace cuántas sesiones fue el último máximo de RS en un día ANTERIOR al día en que el
-           histograma pasó a negativo (None = no hay señal).
+           histograma pasó a negativo, dentro de la ventana de len(hr) sesiones (None = sin señal).
     """
     if close4h is None or len(close4h) < 60:
         return None, None, None
@@ -396,21 +397,23 @@ def macd4h_signal(close4h, sess_dates, hr):
             mn += 1
         else:
             break
-    if mn == 0 or mn >= len(vals):
-        return mn, None, None
+    if mn == 0:
+        return 0, None, None
     cross_day = hist.index[len(vals) - mn][0]
-    sd = list(sess_dates)
+    dates = pd.DatetimeIndex(dates)
+    md = int(len(dates) - 1 - dates.get_loc(cross_day)) if cross_day in dates else None
     h = [c in (1, "1", True) for c in hr]
     n = len(h)
-    if cross_day not in sd or len(sd) != n:
-        return mn, None, None
+    sd = list(dates[-n:])
+    if cross_day not in sd:
+        return mn, md, None
     ci = sd.index(cross_day)
     mr = None
     for d in range(ci - 1, -1, -1):
         if h[d]:
             mr = n - 1 - d
             break
-    return mn, n - 1 - ci, mr
+    return mn, md, mr
 
 
 def analyze(df, bench):
@@ -532,7 +535,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
         hr_l = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
         hp_l = (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist()
         mn_i = md_i = mr_i = None
-        if h4 and sess:
+        if h4 and sess is not None:
             cols = [h4[x] for x in groups[ind] if x in h4]
             if len(cols) >= MIN_IND:
                 pf = pd.concat(cols, axis=1).sort_index().ffill()
@@ -664,7 +667,7 @@ def run_country(code, cfg, usd, now_utc):
     add_ratings(stk)
     h4 = download_intraday(list(closes), cfg["tz"], bench.index[-1])
     log(f"  barras de 4 h disponibles: {len(h4)}")
-    sess = list(bench.index[-WINDOW:])
+    sess = bench.index
     for ysym, v in stk.items():
         v["mn"], v["md"], v["mr"] = macd4h_signal(h4.get(ysym), sess, v["hr"])
     sig = {uni[y]["t"]: (v["mn"], v["md"], v["mr"]) for y, v in stk.items()}

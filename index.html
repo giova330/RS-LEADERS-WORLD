@@ -19,7 +19,7 @@
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-.wrap{max-width:1360px;margin:0 auto;padding:28px 20px 56px}
+.wrap{max-width:1560px;margin:0 auto;padding:28px 20px 56px}
 h1{font-size:34px;line-height:1.1;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
 h2{font-size:20px;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}
 h3{font-size:16px;margin:28px 0 6px;font-weight:600}
@@ -47,12 +47,17 @@ select:hover,input:hover{border-color:#2f4467}
 .stat .s{font-size:12.5px;color:var(--muted)}
 
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 18px 16px;margin-bottom:32px}
-.sectors{margin-top:14px;display:flex;flex-direction:column;gap:3px}
-.srow{display:grid;grid-template-columns:56px 1fr 34px;align-items:center;gap:10px;font-size:12.5px}
-.sdate{color:var(--muted)}
-.sbar{display:flex;height:16px;border-radius:3px;overflow:hidden;min-width:3px;background:var(--surface-2)}
-.seg{display:block;min-width:2px;border-right:1px solid var(--surface)}
-.stotal{text-align:right;font-weight:600}
+.sec-panel{padding:0}
+.sec-panel>summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;align-items:center;gap:10px;user-select:none}
+.sec-panel>summary::-webkit-details-marker{display:none}
+.sec-panel>summary::before{content:"▸";color:var(--muted);width:14px}
+.sec-panel[open]>summary::before{content:"▾"}
+.sec-panel>summary h2{margin:0}
+.sec-panel>summary:hover h2{color:#fff}
+.sec-body{padding:0 18px 18px}
+.chartbox{margin-top:12px}
+.chartbox svg{display:block;width:100%;height:auto}
+.sline{transition:opacity .12s}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chip{display:inline-flex;align-items:center;gap:7px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:3px 11px 3px 8px;font:inherit;font-size:12.5px;cursor:pointer}
 .chip:hover{border-color:#2f4467}
@@ -107,14 +112,14 @@ svg.spark{display:block}
 .caret{display:inline-block;width:14px;color:var(--muted);font-size:12px}
 tr.open>td{background:#142033}
 tr.detail>td{padding:0;background:#0e1626;border-bottom:1px solid var(--line)}
-.dwrap{padding:12px 16px 16px 40px}
+.dwrap{padding:10px 10px 14px 14px}
 .dhead{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:8px}
 .dhead strong{font-size:14px}
-.dtbl{width:100%;font-size:13.5px}
+.dtbl{width:100%;font-size:13px}
 .dtbl th{position:static;cursor:default;background:transparent;border-bottom:1px solid var(--line);font-weight:600;color:var(--muted);font-size:12.5px}
-.dtbl td{border-bottom:1px solid var(--line-soft);padding:6px 12px}
+.dtbl td{border-bottom:1px solid var(--line-soft);padding:6px 5px}
 .dtbl tr:last-child td{border-bottom:0}
-.dtbl td.name{max-width:300px}
+.dtbl td.name{max-width:170px}
 .rt{display:inline-block;min-width:34px;text-align:center;padding:2px 6px;border-radius:5px;font-weight:700}
 button.btn.sm{padding:5px 11px;font-size:13px}
 .lead{display:inline-block;padding:1px 9px;border-radius:999px;background:rgba(159,216,255,.16);border:1px solid rgba(159,216,255,.55);color:#9fd8ff;font-size:12.5px;font-weight:600;white-space:nowrap}
@@ -122,6 +127,15 @@ button.btn.sm{padding:5px 11px;font-size:13px}
 .dtbl th[data-msort]{cursor:pointer}
 .dtbl th[data-msort]:hover{color:var(--text)}
 .dtbl th .ar{color:var(--accent)}
+.dtbl th{white-space:normal;line-height:1.2;vertical-align:bottom;padding:6px 5px}
+#itbl{font-size:13px}
+#itbl>thead>tr>th,#itbl>tbody>tr>td{padding:7px 6px}
+#itbl>thead>tr>th{white-space:normal;line-height:1.2;vertical-align:bottom;font-size:12px}
+#itbl>tbody>tr.detail>td{padding:0}
+#itbl>tbody>tr>td:nth-child(2){white-space:normal;min-width:120px;max-width:200px}
+#itbl td.sec{max-width:115px}
+.lead,.macd{padding:1px 7px;font-size:12px}
+.macd.neg{background:rgba(131,148,173,.12);border-color:rgba(131,148,173,.5);color:#b7c4d8}
 label.chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--text);cursor:pointer;padding:8px 4px}
 label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
 .dots-legend{font-size:13px;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center}
@@ -167,12 +181,14 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     <div class="stat"><div class="k">Benchmark</div><div class="v" id="st-bench">—</div><div class="s" id="st-bench-s">Índice de referencia del país</div></div>
   </section>
 
-  <section class="panel" aria-labelledby="h-sec">
-    <h2 id="h-sec">Composición de la lista RS · rotación sectorial</h2>
-    <p class="muted">Recuento diario de acciones en la lista RS, por sector. La longitud de la barra es el tamaño total de la lista; los segmentos, la participación de cada sector. Pulsa un sector para filtrar la tabla.</p>
-    <div class="sectors" id="sectors"><p class="muted">Cargando distribución sectorial…</p></div>
-    <div class="legend" id="legend"></div>
-  </section>
+  <details class="panel sec-panel" id="sec-panel">
+    <summary><h2 id="h-sec">Composición de la lista RS · rotación sectorial</h2></summary>
+    <div class="sec-body">
+      <p class="muted">Acciones de cada sector en la lista RS en cada una de las últimas sesiones. En el eje horizontal, 1 es el último día con datos y 20 el más antiguo. Pulsa un sector de la leyenda para filtrar la tabla de líderes.</p>
+      <div class="chartbox" id="sectors"><p class="muted">Cargando distribución sectorial…</p></div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </details>
 
   <section class="panel" id="ind-sec" aria-labelledby="h-ind">
     <h2 id="h-ind">Industrias por fuerza relativa</h2>
@@ -182,8 +198,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <div class="f"><label for="i-sec">Sector</label><select id="i-sec"><option value="">Todos</option></select></div>
     </div>
     <div class="ind-tools" style="margin-top:0"><label class="chk" title="Industrias cuya RS hizo un nuevo máximo sin que su precio haya hecho nuevo máximo todavía"><input type="checkbox" id="i-lead"> Solo industrias con RS antes que precio</label>
-      <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0 después de haber hecho máximos de RS en sesiones previas"><input type="checkbox" id="i-macd"> Solo con MACD 4h ▼ tras RS alto</label></div>
-    <p class="dots-legend muted"><span class="ldot" style="background:#9fd8ff"></span>Nuevo máximo de RS de la industria (250 sesiones)<span class="ldot dark"></span>Nuevo máximo de precio de la industria (250 sesiones)<span class="ldot both"></span>Ambos a la vez</p>
+      <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0 después de haber hecho máximos de RS en sesiones previas"><input type="checkbox" id="i-macd"> Solo con MACD 4h ▼ tras RS alto</label>
+      <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0, con o sin máximo de RS previo"><input type="checkbox" id="i-neg"> Solo MACD 4h &lt; 0</label></div>
+    <p class="dots-legend muted"><span class="ldot" style="background:#9fd8ff"></span>Nuevo máximo de RS de la industria (250 sesiones)<span class="ldot dark"></span>Nuevo máximo de precio de la industria (250 sesiones)<span class="ldot both"></span>Ambos a la vez<span class="macd" style="margin-left:22px">MACD 4h ▼</span>&nbsp;histograma 4 h &lt; 0 tras un máximo de RS<span class="macd neg" style="margin-left:16px">MACD 4h &lt; 0</span>&nbsp;histograma 4 h &lt; 0 sin máximo de RS previo</p>
     <div class="tablewrap ind-wrap">
       <table id="itbl"><thead><tr id="ithead"></tr></thead><tbody id="itbody"></tbody></table>
       <div class="empty" id="iempty" hidden></div>
@@ -201,6 +218,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <button class="btn" id="b-refresh">Actualizar datos</button>
         <label class="chk" title="Acciones cuya RS hizo un nuevo máximo sin que el precio haya hecho nuevo máximo todavía"><input type="checkbox" id="f-lead"> Solo RS antes que precio</label>
         <label class="chk" title="Acciones cuyo histograma MACD en 4 horas está por debajo de 0 después de haber hecho máximos de RS en sesiones previas"><input type="checkbox" id="f-macd"> Solo MACD 4h ▼ tras RS alto</label>
+        <label class="chk" title="Acciones cuyo histograma MACD en 4 horas está por debajo de 0, con o sin máximo de RS previo"><input type="checkbox" id="f-neg"> Solo MACD 4h &lt; 0</label>
       </div>
       <div class="asof" id="asof">Datos a: sin cargar</div>
     </div>
@@ -280,7 +298,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"rs_ratio", label:"RS vs máx. 250s",     type:"num", r:1},
     {k:"above",    label:"Sobre máx. previo",   type:"num", r:1},
     {k:"lead",     label:"RS antes que precio", type:"num", r:1},
-    {k:"macd",     label:"MACD 4h ▼ tras RS alto", type:"num", r:1}
+    {k:"macd",     label:"MACD 4h", type:"num", r:1}
   ];
 
   const $ = id => document.getElementById(id);
@@ -288,7 +306,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   const nf0 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:0});
   const nf2 = new Intl.NumberFormat("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 
-  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", leadOnly:false, macdOnly:false, iLead:false, iMacd:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
+  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", leadOnly:false, macdOnly:false, negOnly:false, iLead:false, iMacd:false, iNeg:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
 
   // ---------- formato ----------
   function fmtBig(v){
@@ -341,13 +359,13 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       const r = await fetch(`data/${code}.json${bust ? "?t=" + Date.now() : ""}`, {cache: bust ? "no-store" : "default"});
       if (!r.ok) throw new Error(r.status);
       state.data = await r.json();
-      (state.data.rows || []).forEach(x => { x.macd = x.mr != null ? macdKey(x) : null; });
+      (state.data.rows || []).forEach(x => { x.macd = (x.mr != null || x.mn > 0) ? macdKey(x) : null; });
     } catch (e) {
       state.data = null;
       renderMissing(c);
       return;
     }
-    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set(); state.mSort = null; state.leadOnly = false; state.macdOnly = false; $("f-macd").checked = false; state.iLead = false; $("f-lead").checked = false; $("i-lead").checked = false; state.iMacd = false; $("i-macd").checked = false;
+    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set(); state.mSort = null; state.leadOnly = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.iLead = false; $("f-lead").checked = false; $("i-lead").checked = false; state.iMacd = false; $("i-macd").checked = false; state.iNeg = false; $("i-neg").checked = false;
     resetFilters();
     renderAll();
   }
@@ -380,6 +398,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       (!state.industry || r.industry === state.industry) &&
       (!state.leadOnly || r.lead != null) &&
       (!state.macdOnly || r.mr != null) &&
+      (!state.negOnly || r.mn > 0) &&
       (!q || r.sym.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) &&
       (r.price ?? 0) >= f.price && (r.value_usd ?? 0) >= f.value*1e6 &&
       (r.vol10 ?? 0) >= f.vol && (r.adr ?? 0) >= f.adr);
@@ -417,20 +436,40 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   }
   const colorOf = (s, order) => PALETTE[order.indexOf(s) % PALETTE.length];
 
+  function niceStep(max){
+    const t = max / 5, p = Math.pow(10, Math.floor(Math.log10(t))), f = t / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
   function renderSectors(){
     const h = state.data.history || [], order = sectorOrder();
-    if (!h.length) { $("sectors").innerHTML = `<p class="muted">Sin historial.</p>`; $("legend").innerHTML = ""; return; }
-    const max = Math.max(...h.map(d => d.total), 1);
-    $("sectors").innerHTML = h.slice().reverse().map(d => {
-      const segs = order.filter(s => d.sectors[s]).map(s =>
-        `<span class="seg" style="flex:${d.sectors[s]};background:${colorOf(s, order)}" title="${esc(s)}: ${d.sectors[s]}"></span>`).join("");
-      return `<div class="srow"><span class="sdate">${fmtDate(d.date)}</span><div class="sbar" style="width:${Math.max(d.total/max*100, 0.5)}%">${segs}</div><span class="stotal">${d.total}</span></div>`;
-    }).join("");
-    $("legend").innerHTML = order.map(s =>
-      `<button class="chip" type="button" data-s="${esc(s)}" aria-pressed="${state.sector === s}"><span class="dot" style="background:${colorOf(s, order)}"></span>${esc(s)}</button>`).join("");
     const sel = $("f-sec");
     sel.innerHTML = `<option value="">Todos</option>` + order.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
     sel.value = state.sector;
+    if (!h.length) { $("sectors").innerHTML = `<p class="muted">Sin historial.</p>`; $("legend").innerHTML = ""; return; }
+    const n = h.length, W = 980, H = 380, L = 52, R = 24, T = 18, B = 66;
+    const vals = {}; order.forEach(s => vals[s] = h.map(d => d.sectors[s] || 0));
+    const maxV = Math.max(1, ...Object.values(vals).flat());
+    const step = Math.max(1, Math.ceil(niceStep(maxV))), top = Math.ceil(maxV / step) * step;
+    const X = i => n === 1 ? (L + W - R) / 2 : L + i / (n - 1) * (W - L - R);
+    const Y = v => H - B - v / top * (H - T - B);
+    let g = "";
+    for (let v = 0; v <= top; v += step) g += `<line x1="${L}" y1="${Y(v).toFixed(1)}" x2="${W - R}" y2="${Y(v).toFixed(1)}" stroke="#223049"/><text x="${L - 9}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" fill="#8394ad" font-size="12">${v}</text>`;
+    g += `<line x1="${L}" y1="${H - B}" x2="${W - R}" y2="${H - B}" stroke="#3a4b69"/>`;
+    h.forEach((d, i) => { g += `<line x1="${X(i).toFixed(1)}" y1="${H - B}" x2="${X(i).toFixed(1)}" y2="${H - B + 5}" stroke="#3a4b69"/><text x="${X(i).toFixed(1)}" y="${H - B + 20}" text-anchor="middle" fill="#b7c4d8" font-size="12.5">${n - i}</text>`; });
+    g += `<text x="${((L + W - R) / 2).toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="#8394ad" font-size="12.5">Sesiones, contando hacia atrás (1 = último día con datos: ${esc(fmtDateLong(h[n - 1].date))})</text>`;
+    g += `<text transform="rotate(-90)" x="${(-(T + H - B) / 2).toFixed(1)}" y="15" text-anchor="middle" fill="#8394ad" font-size="12.5">Acciones en la lista RS</text>`;
+    order.forEach((s, k) => {
+      const col = PALETTE[k % PALETTE.length], dash = k >= PALETTE.length ? ' stroke-dasharray="6 4"' : "";
+      const pts = vals[s].map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+      const dots = vals[s].map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="${col}"><title>${esc(s)} · sesión ${n - i} (${fmtDate(h[i].date)}): ${v} ${v === 1 ? "acción" : "acciones"}</title></circle>`).join("");
+      g += `<g class="sline" data-s="${esc(s)}"><polyline fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"${dash} points="${pts}"/>${dots}</g>`;
+    });
+    $("sectors").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Acciones por sector en la lista RS en las últimas ${n} sesiones">${g}</svg>`;
+    $("legend").innerHTML = order.map((s, k) =>
+      `<button class="chip" type="button" data-s="${esc(s)}" aria-pressed="${state.sector === s}"><span class="dot" style="background:${PALETTE[k % PALETTE.length]}"></span>${esc(s)}</button>`).join("");
+  }
+  function highlightSector(s){
+    document.querySelectorAll("#sectors .sline").forEach(g => { g.style.opacity = (!s || g.dataset.s === s) ? "1" : "0.14"; });
   }
 
   function renderHead(){
@@ -486,7 +525,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <p>Una acción califica cuando su RS es estrictamente mayor que el valor más alto de RS de las ${m.lookback} sesiones de mercado anteriores. La sesión actual se excluye de esa comparación. Aparece en la lista si tuvo al menos una ruptura en las últimas ${m.window} sesiones completadas. Esto identifica líderes de fuerza relativa a vigilar; no es una señal de entrada.</p>
       <p>Filtros por defecto de este país: precio superior a ${loc(d.price)}; volumen medio en dólares (30 días) superior a ${fmtUsd(d.value_usd)} equivalentes; volumen medio de ${fmtBig(d.vol10)} acciones en 10 días; ADR% de ${m.adr_period} periodos superior a ${d.adr}%. Puedes rebajarlos en los campos de filtro hasta ${loc(f.price)}, ${fmtUsd(f.value_usd)}, ${fmtBig(f.vol10)} acciones y ${f.adr}% de ADR; por debajo de eso el escáner ya no guarda la acción. El volumen en dólares se calcula como la media simple de 30 días del cierre multiplicada por la media de 30 días del volumen, convertida con 1 ${esc(m.currency)} ≈ ${m.usd_per_unit.toPrecision(3)} USD.</p>
       <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 10 s» muestra el rating de las últimas ${m.window} sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. «Precio · 10 s» es el cambio de ese índice igual ponderado en esas sesiones, y «Tendencia 60 s» es su línea RS en 60 sesiones. «En lista RS2», «En lista RS5» y «En lista RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en las últimas 2, 5 y 10 sesiones; cada una incluye siempre a la anterior. Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS, con las mismas columnas que la tabla de industrias: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «En lista RS2/RS5/RS10» muestra ✓ si esa acción hizo un nuevo máximo de RS en las últimas 2, 5 o 10 sesiones (pasa el ratón por la ✓ para ver hace cuántas); los gráficos de rating y precio de 10 sesiones y la tendencia de 60 sesiones se leen igual que en la industria; «1 d», «5 d» y «20 d» son el cambio de la línea RS de la acción.</p>
-      <p><strong>MACD 4h ▼ tras RS alto.</strong> Marca las industrias y acciones cuyo histograma del MACD en 4 horas (12, 26, 9, sobre el cierre; en una industria, sobre su índice igual ponderado) está hoy por debajo de 0 y que hicieron un nuevo máximo de RS (los puntos azules del gráfico de rating, que se calculan con cierres diarios) en alguna de las últimas ${m.window} sesiones, siempre en un día anterior a aquel en que el histograma de 4 h pasó a negativo. «MACD 4h ▼ hace N s» indica hace cuántas sesiones empezó esa racha negativa; «hoy» significa que cruzó en la sesión de hoy. Es la fase de retroceso tras un máximo de RS. Las barras de 4 h se construyen a partir de velas de 1 h agrupando 4 velas consecutivas desde la apertura de cada sesión; en EEUU coinciden con las de 4 H de TradingView (9:30-13:30 y 13:30-16:00), pero en otras bolsas el reparto de horas puede diferir algo del de TradingView. Si falta el histórico de 1 h de una acción, no se calcula su señal. Al pasar el ratón por la etiqueta se ve hace cuántas sesiones fue el máximo de RS. La columna también está en la lista de líderes de fuerza relativa, con su casilla de filtro y orden por columna.</p>
+      <p><strong>MACD 4h.</strong> Se calcula el histograma del MACD (12, 26, 9, sobre el cierre) en 4 horas de cada acción y de cada industria (sobre su índice igual ponderado). Si es negativo hoy, la celda muestra «MACD 4h &lt; 0» en gris y desde cuándo. Si además hubo un nuevo máximo de RS (los puntos azules del gráfico de rating, calculados con cierres diarios) en alguna de las últimas ${m.window} sesiones, en un día anterior a aquel en que el histograma pasó a negativo, la etiqueta pasa a ámbar: «MACD 4h ▼ hace N s», donde N son las sesiones desde ese cruce («hoy» si cruzó hoy). Es la fase de retroceso tras un máximo de RS. Las barras de 4 h se construyen con velas de 1 h agrupando 4 velas consecutivas desde la apertura de cada sesión; en EEUU coinciden con las de 4 H de TradingView (9:30-13:30 y 13:30-16:00), pero en otras bolsas el reparto de horas puede diferir algo. Si falta el histórico de 1 h de una acción, no se calcula. También está en la lista de líderes, con casillas de filtro y orden por columna.</p>
       <p><strong>RS antes que precio.</strong> Una acción o industria se marca cuando su línea RS hace un nuevo máximo de ${m.lookback} sesiones en un día en que su precio no hace nuevo máximo, y el precio sigue sin hacerlo desde entonces. Es la señal de que la fuerza relativa se adelanta al precio. El texto «RS ▲ hace N s» indica hace cuántas sesiones fue el último máximo de RS, y al pasar el ratón se ve cuánto está el precio por debajo de su máximo. Desaparece cuando el precio confirma con su propio nuevo máximo. En la tabla de industrias se calcula con el índice igual ponderado de la industria.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
     $("coverage").innerHTML = `
@@ -507,7 +546,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"__rchart__", label:"Rating · 10 s", tip:"Evolución del rating de la industria en las últimas 10 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio."},
     {k:"__pchart__", label:"Precio · 10 s", tip:"Variación del precio (índice igual ponderado de la industria) en las últimas 10 sesiones."},
     {k:"leadS",    label:"RS antes que precio", num:1, tip:"Nuevo máximo de RS de la industria (250 sesiones) sin que su precio haya hecho nuevo máximo todavía. Pasa el ratón por la etiqueta para ver cuánto le falta al precio."},
-    {k:"macdS",    label:"MACD 4h ▼ tras RS alto", num:1, tip:"El histograma del MACD en 4 horas (12, 26, 9) del índice de la industria está por debajo de 0 después de haber hecho nuevos máximos de RS en sesiones previas (últimas 10). El texto indica desde hace cuántas sesiones empezó a ser negativo."},
+    {k:"macdS",    label:"MACD 4h", num:1, tip:"Histograma del MACD en 4 horas (12, 26, 9) del índice de la industria por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas (últimas 10). Gris «< 0»: sin ese máximo de RS previo. El texto indica desde hace cuántas sesiones es negativo."},
     {k:"__spark__",label:"Tendencia 60 s", tip:"Línea RS de la industria (su precio ÷ el índice de referencia) en 60 sesiones. Verde: sube, la industria supera al mercado. Rojo: baja."}
   ];
   function ratingBg(v){
@@ -522,14 +561,20 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   const C_RS = "#9fd8ff", C_PX = "#2563d8";
   const leadCell = (ld, dp, who) => ld == null ? `<span class="muted">—</span>`
     : `<span class="lead" title="${esc("Nuevo máximo de RS " + (ld === 0 ? "hoy" : "hace " + ld + " s") + " sin nuevo máximo de precio de " + who + (dp == null ? "" : " (el precio está un " + nf2.format(Math.abs(dp)) + "% por debajo de su máximo de 250 sesiones)"))}">RS ▲ ${ld === 0 ? "hoy" : "hace " + ld + " s"}</span>`;
-  const macdCell = (mn, md, mr, who) => mr == null ? `<span class="muted">—</span>`
-    : `<span class="macd" title="${esc("El histograma del MACD en 4 horas (12, 26, 9) de " + who + " está por debajo de 0 " + (md === 0 ? "desde hoy" : "desde hace " + md + " sesiones") + " (" + mn + (mn === 1 ? " barra" : " barras") + " de 4 h seguidas). Antes de eso hubo un nuevo máximo de RS hace " + mr + " s.")}">MACD 4h ▼ ${md === 0 ? "hoy" : "hace " + md + " s"}</span>`;
-  const macdKey = o => o.mr != null ? o.md * 100 + o.mn : 9999;
+  const macdCell = (mn, md, mr, who) => {
+    const q = "El histograma del MACD en 4 horas (12, 26, 9) de " + who + " está por debajo de 0 ";
+    const since = md == null ? "" : (md === 0 ? "desde hoy" : "desde hace " + md + " sesiones");
+    const bars = mn + (mn === 1 ? " barra" : " barras") + " de 4 h seguidas";
+    if (mr != null) return `<span class="macd" title="${esc(q + since + " (" + bars + "). Antes de eso hubo un nuevo máximo de RS hace " + mr + " s.")}">MACD 4h ▼ ${md === 0 ? "hoy" : "hace " + md + " s"}</span>`;
+    if (mn > 0) return `<span class="macd neg" title="${esc(q + since + " (" + bars + "). No hubo un nuevo máximo de RS en un día previo dentro de las últimas 10 sesiones.")}">MACD 4h &lt; 0${md == null ? "" : " · " + (md === 0 ? "hoy" : md + " s")}</span>`;
+    return `<span class="muted">—</span>`;
+  };
+  const macdKey = o => o.mr != null ? o.md * 100 + o.mn : (o.mn > 0 ? 2000 + (o.md ?? 99) * 20 + o.mn : 9999);
   const on = v => v === 1 || v === "1" || v === true;
   function ratingChart(r){
     const a = r.ratings, n = a.length;
     if (n < 2) return "";
-    const w = 124, h = 36, pad = 8;
+    const w = 104, h = 34, pad = 7;
     let mn = Math.min(...a), mx = Math.max(...a);
     if (mx - mn < 8) { const c = (mx + mn) / 2; mn = c - 4; mx = c + 4; }
     const X = i => pad + i / (n - 1) * (w - 2 * pad), Y = v => h - pad - (v - mn) / (mx - mn) * (h - 2 * pad);
@@ -548,14 +593,14 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   function priceChart(r){
     const a = r.px;
     if (!a || a.length < 2) return `<span class="muted">—</span>`;
-    const w = 84, h = 30, pad = 3, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
+    const w = 64, h = 28, pad = 3, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
     const pts = a.map((v, i) => `${(pad + i / (a.length - 1) * (w - 2 * pad)).toFixed(1)},${(h - pad - (v - mn) / rg * (h - 2 * pad)).toFixed(1)}`).join(" ");
     const chg = a[a.length - 1] / a[0] * 100 - 100;
     return `<div class="pc"><svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${chg >= 0 ? "#3ddc97" : "#ff7a8a"}" stroke-width="1.6" stroke-linejoin="round" points="${pts}"/></svg><span class="${cls(chg)}">${sgn(chg)}</span></div>`;
   }
   function spark(a){
     if (!a || a.length < 2) return "";
-    const w = 96, h = 26, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
+    const w = 80, h = 24, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
     const pts = a.map((v, i) => `${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-mn)/rg*(h-4)).toFixed(1)}`).join(" ");
     const up = a[a.length-1] >= a[0];
     return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${up ? "#3ddc97" : "#ff7a8a"}" stroke-width="1.6" points="${pts}"/></svg>`;
@@ -564,7 +609,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   function industryRows(){
     const all = (state.data.industries || []).map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1], leadS:r.lead ?? 99, macdS:macdKey(r), q2:r.q2 ?? -1, q5:r.q5 ?? -1, q10:r.q10 ?? -1}));
     const q = state.iq.trim().toLowerCase();
-    const rows = all.filter(r => (!state.iLead || r.lead != null) && (!state.iMacd || r.mr != null) && (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
+    const rows = all.filter(r => (!state.iLead || r.lead != null) && (!state.iMacd || r.mr != null) && (!state.iNeg || r.mn > 0) && (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
     const k = state.iSortKey, dir = state.iSortDir;
     rows.sort((a, b) => {
       const x = k === "rank" ? a._rank : a[k], y = k === "rank" ? b._rank : b[k];
@@ -615,7 +660,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         ${th("q5", "En lista RS5", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones.")}
         ${th("q10", "En lista RS10", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones.")}
         ${th("lead", "RS antes que precio", "La RS de la acción hizo un nuevo máximo sin que su precio haya hecho nuevo máximo todavía.")}
-        ${th("macd", "MACD 4h ▼ tras RS alto", "El histograma del MACD en 4 horas (12, 26, 9) de la acción está por debajo de 0 después de haber hecho nuevos máximos de RS en sesiones previas.")}
+        ${th("macd", "MACD 4h", "Histograma del MACD en 4 horas (12, 26, 9) de la acción por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas (últimas 10). Gris «< 0»: sin ese máximo de RS previo.")}
         <th class="num" title="Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país.">Rating hoy</th>
         <th title="Evolución del rating de la acción en las últimas 10 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio.">Rating · 10 s</th>
         <th title="Variación del precio de la acción en las últimas 10 sesiones.">Precio · 10 s</th>
@@ -700,6 +745,10 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       renderHead(); renderBody();
     });
     $("thead").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); } });
+    $("legend").addEventListener("mouseover", e => { const b = e.target.closest(".chip"); highlightSector(b ? b.dataset.s : null); });
+    $("legend").addEventListener("mouseleave", () => highlightSector(null));
+    $("sectors").addEventListener("mouseover", e => { const g = e.target.closest(".sline"); highlightSector(g ? g.dataset.s : null); });
+    $("sectors").addEventListener("mouseleave", () => highlightSector(null));
     $("legend").addEventListener("click", e => {
       const b = e.target.closest(".chip"); if (!b) return;
       state.sector = state.sector === b.dataset.s ? "" : b.dataset.s;
@@ -733,13 +782,15 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("itbody").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("th[data-msort]")) { e.preventDefault(); e.target.click(); } });
     $("f-lead").addEventListener("change", e => { state.leadOnly = e.target.checked; renderBody(); });
     $("f-macd").addEventListener("change", e => { state.macdOnly = e.target.checked; renderBody(); });
+    $("f-neg").addEventListener("change", e => { state.negOnly = e.target.checked; renderBody(); });
     $("i-lead").addEventListener("change", e => { state.iLead = e.target.checked; renderIndustries(); });
     $("i-macd").addEventListener("change", e => { state.iMacd = e.target.checked; renderIndustries(); });
+    $("i-neg").addEventListener("change", e => { state.iNeg = e.target.checked; renderIndustries(); });
     $("f-sec").addEventListener("change", e => { state.sector = e.target.value; renderBody(); });
     $("f-q").addEventListener("input", e => { state.q = e.target.value; renderBody(); });
     const num = (id, key) => $(id).addEventListener("input", e => { state.f[key] = parseFloat(e.target.value) || 0; renderBody(); });
     num("f-price", "price"); num("f-value", "value"); num("f-vol", "vol"); num("f-adr", "adr");
-    $("b-reset").addEventListener("click", () => { state.leadOnly = false; $("f-lead").checked = false; state.macdOnly = false; $("f-macd").checked = false; state.industry = ""; state.sector = ""; state.q = ""; $("f-q").value = ""; $("f-sec").value = ""; resetFilters(); renderBody(); });
+    $("b-reset").addEventListener("click", () => { state.leadOnly = false; $("f-lead").checked = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.industry = ""; state.sector = ""; state.q = ""; $("f-q").value = ""; $("f-sec").value = ""; resetFilters(); renderBody(); });
     $("b-copy").addEventListener("click", () => state.data && copyTickers());
     $("b-csv").addEventListener("click", () => state.data && downloadCsv());
     $("b-refresh").addEventListener("click", async () => { await loadCountry(state.code, true); if (state.data) toast("Datos actualizados"); });
