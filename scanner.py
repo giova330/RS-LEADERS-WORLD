@@ -454,28 +454,29 @@ def analyze(df, bench):
         rs5 = float((a / rs.iloc[-6] - 1) * 100)
         rs20 = float((a / rs.iloc[-21] - 1) * 100)
     rs1 = float((rs.iloc[-1] / rs.iloc[-2] - 1) * 100)
-    # score ponderado de cada una de las últimas WINDOW sesiones (para el rating de 10 días)
+    # score ponderado de cada una de las últimas HISTORY sesiones (para el rating de 20 días)
     scores = None
-    if len(rs) >= 252 + WINDOW + 1:
+    if len(rs) >= 252 + HISTORY + 1:
         sc = []
-        for o in range(WINDOW):
+        for o in range(HISTORY):
             a0 = rs.iloc[-1 - o]
             sc.append(0.4 * (a0 / rs.iloc[-1 - o - 63] - 1) + 0.2 * (a0 / rs.iloc[-1 - o - 126] - 1)
                       + 0.2 * (a0 / rs.iloc[-1 - o - 189] - 1) + 0.2 * (a0 / rs.iloc[-1 - o - 252] - 1))
         if np.isfinite(sc).all():
             scores = [float(x) for x in sc]
     prior_px = close.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
-    flag = lambda ser: "".join("1" if x else "0" for x in ser.iloc[-WINDOW:])   # noqa: E731
+    flag = lambda ser: "".join("1" if x else "0" for x in ser.iloc[-HISTORY:])   # noqa: E731
     hr_s, hp_s = flag(brk), flag(close > prior_px)
-    pxw = close.iloc[-WINDOW:]
+    c6 = float(close.iloc[-6]) if len(close) >= 6 else float("nan")
+    pw = round((float(close.iloc[-1]) / c6 - 1) * 100, 2) if np.isfinite(c6) and c6 else None   # rendimiento de la última semana (5 sesiones)
     base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
     sp = None
     if np.isfinite(base) and base:
         sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]]
     return {
-        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s, hp_s),
+        "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s[-WINDOW:], hp_s[-WINDOW:]),
         "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
-        "px": [round(float(v / pxw.iloc[0] * 100), 2) for v in pxw], "sp": sp,
+        "pw": pw, "sp": sp,
         "score": score, "rs5": rs5, "rs20": rs20,
         "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
         "qualifies": qualifies, "ago": ago, "above": above,
@@ -487,20 +488,20 @@ def analyze(df, bench):
 def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
-            "hr": m["hr"], "hp": m["hp"], "px": m["px"], "sp": m["sp"],
+            "hr": m["hr"], "hp": m["hp"], "pw": m["pw"], "sp": m["sp"],
             "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None,
             "hist": m["hist"]}
 
 
 def add_ratings(stk):
-    """Rating 1-99 de cada acción para cada una de las últimas WINDOW sesiones
+    """Rating 1-99 de cada acción para cada una de las últimas HISTORY sesiones
     (percentil de su score RS entre todas las acciones líquidas del país ese día)."""
     if not stk:
         return
     df = pd.DataFrame({k: v["scores"] for k, v in stk.items()}).T      # filas = acciones, columnas = 0..WINDOW-1 (0 = hoy)
     rt = (df.rank(pct=True) * 98 + 1).round().astype(int)
     for k, v in stk.items():
-        seq = [int(rt.loc[k, o]) for o in range(WINDOW - 1, -1, -1)]    # de la más antigua a hoy
+        seq = [int(rt.loc[k, o]) for o in range(HISTORY - 1, -1, -1)]    # de la más antigua a hoy
         v["rt"], v["rts"] = seq[-1], seq
 
 
@@ -512,7 +513,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
     Rating (1-99) = percentil del score ponderado IBD: 40% 3m + 20% 6m + 20% 9m + 20% 12m
     del cambio de la línea RS, calculado para cada una de las últimas WINDOW sesiones.
     """
-    if len(bench) < 252 + WINDOW + 2:
+    if len(bench) < 252 + HISTORY + 2:
         return []
     groups = {}
     for ysym in closes:
@@ -527,29 +528,29 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
         ew = ret.mean(axis=1, skipna=True).fillna(0.0)
         idx_px = (1 + ew).cumprod()                       # índice de precio de la industria
         rs = (idx_px / bench).astype(float)
-        if not np.isfinite(rs.iloc[-(252 + WINDOW):]).all():
+        if not np.isfinite(rs.iloc[-(252 + HISTORY):]).all():
             continue
         # nuevos máximos (frente a las LOOKBACK sesiones previas) en las últimas WINDOW sesiones
         prior_rs = rs.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
         prior_px = idx_px.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
-        pxw = idx_px.iloc[-WINDOW:]
-        hr_l = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
-        hp_l = (idx_px > prior_px).iloc[-WINDOW:].astype(int).tolist()
+        pw_i = round(float(idx_px.iloc[-1] / idx_px.iloc[-6] - 1) * 100, 2)
+        hr_l = (rs > prior_rs).iloc[-HISTORY:].astype(int).tolist()
+        hp_l = (idx_px > prior_px).iloc[-HISTORY:].astype(int).tolist()
         mn_i = md_i = mr_i = None
         if h4 and sess is not None:
             cols = [h4[x] for x in groups[ind] if x in h4]
             if len(cols) >= MIN_IND:
                 pf = pd.concat(cols, axis=1).sort_index().ffill()
                 ew4 = (pf / pf.shift(1) - 1).clip(-0.5, 1.0).mean(axis=1, skipna=True).fillna(0.0)
-                mn_i, md_i, mr_i = macd4h_signal((1 + ew4).cumprod(), sess, hr_l)
+                mn_i, md_i, mr_i = macd4h_signal((1 + ew4).cumprod(), sess, hr_l[-WINDOW:])
         extra[ind] = {
             "hr": hr_l, "hp": hp_l,
-            "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
-            "ld": lead_signal(hr_l, hp_l), "mn": mn_i, "md": md_i, "mr": mr_i,
+            "pw": pw_i,
+            "ld": lead_signal(hr_l[-WINDOW:], hp_l[-WINDOW:]), "mn": mn_i, "md": md_i, "mr": mr_i,
             "dp": round(float(idx_px.iloc[-1] / idx_px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
         }
         sc = []
-        for o in range(WINDOW):                      # o = 0 hoy, 9 hace 9 sesiones
+        for o in range(HISTORY):                     # o = 0 hoy, 19 hace 19 sesiones
             a = rs.iloc[-1 - o]
             sc.append(0.4 * (a / rs.iloc[-1 - o - 63] - 1) + 0.2 * (a / rs.iloc[-1 - o - 126] - 1)
                       + 0.2 * (a / rs.iloc[-1 - o - 189] - 1) + 0.2 * (a / rs.iloc[-1 - o - 252] - 1))
@@ -570,7 +571,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
                 continue
             members.append({
                 "t": info[x]["t"], "n": info[x]["name"], "p": clean(v["price"], 4),
-                "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "px": v["px"], "sp": v["sp"],
+                "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "sp": v["sp"],
                 "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
                 "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
                 "ld": v["lead"], "dp": clean(v["dp"], 1), "mn": v["mn"], "md": v["md"], "mr": v["mr"],
@@ -593,10 +594,10 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
             "q2": q2,
             "q5": q5,
             "q10": q10,
-            "rating": [int(rating.loc[ind, o]) for o in range(WINDOW - 1, -1, -1)],
+            "rating": [int(rating.loc[ind, o]) for o in range(HISTORY - 1, -1, -1)],
             "hr": extra[ind]["hr"],
             "hp": extra[ind]["hp"],
-            "px": extra[ind]["px"],
+            "pw": extra[ind]["pw"],
             "lead": extra[ind]["ld"],
             "mn": extra[ind]["mn"],
             "md": extra[ind]["md"],
@@ -634,7 +635,7 @@ def index_table(items, vti, h4=None):
     rating 1-99 (percentil entre los índices) con la ponderación 40/20/20/20, máximos de RS y de
     precio de las últimas WINDOW sesiones, RS antes que precio y MACD 4h.
     """
-    if len(vti) < 252 + WINDOW + 2:
+    if len(vti) < 252 + HISTORY + 2:
         return []
     lines, scores, extra = {}, {}, {}
     for it in items:
@@ -642,27 +643,28 @@ def index_table(items, vti, h4=None):
         if px is None or len(px) != len(vti):
             continue
         rs = (px / vti).astype(float)
-        if not np.isfinite(rs.iloc[-(252 + WINDOW):]).all():
+        if not np.isfinite(rs.iloc[-(252 + HISTORY):]).all():
             continue
         sc = []
-        for o in range(WINDOW):
+        for o in range(HISTORY):
             a = rs.iloc[-1 - o]
             sc.append(0.4 * (a / rs.iloc[-1 - o - 63] - 1) + 0.2 * (a / rs.iloc[-1 - o - 126] - 1)
                       + 0.2 * (a / rs.iloc[-1 - o - 189] - 1) + 0.2 * (a / rs.iloc[-1 - o - 252] - 1))
         prior_rs = rs.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
         prior_px = px.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
-        hr = (rs > prior_rs).iloc[-WINDOW:].astype(int).tolist()
-        hp = (px > prior_px).iloc[-WINDOW:].astype(int).tolist()
-        pxw = px.iloc[-WINDOW:]
+        hr = (rs > prior_rs).iloc[-HISTORY:].astype(int).tolist()
+        hp = (px > prior_px).iloc[-HISTORY:].astype(int).tolist()
+        hr10, hp10 = hr[-WINDOW:], hp[-WINDOW:]
+        pw = round(float(px.iloc[-1] / px.iloc[-6] - 1) * 100, 2)
         base = float(rs.iloc[-253])
-        last_hr = [i for i, v in enumerate(hr) if v]
-        mn, md, mr = macd4h_signal((h4 or {}).get(it["code"]), vti.index, hr)
+        last_hr = [i for i, v in enumerate(hr10) if v]
+        mn, md, mr = macd4h_signal((h4 or {}).get(it["code"]), vti.index, hr10)
         lines[it["code"]], scores[it["code"]] = rs, sc
         extra[it["code"]] = {
-            "hr": hr, "hp": hp, "px": [round(float(v), 2) for v in (pxw / pxw.iloc[0] * 100)],
+            "hr": hr, "hp": hp, "pw": pw,
             "sp": [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]],
             "ago": (WINDOW - 1 - last_hr[-1]) if last_hr else None,
-            "lead": lead_signal(hr, hp),
+            "lead": lead_signal(hr10, hp10),
             "dp": round(float(px.iloc[-1] / px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
             "mn": mn, "md": md, "mr": mr,
         }
@@ -676,7 +678,7 @@ def index_table(items, vti, h4=None):
         it = by[code]
         out.append({"code": code, "name": it["name"], "flag": it.get("flag", ""), "index": it["index"],
                     "ticker": it["ticker"], "usd": it["usd"],
-                    "rating": [int(rating.loc[code, o]) for o in range(WINDOW - 1, -1, -1)],
+                    "rating": [int(rating.loc[code, o]) for o in range(HISTORY - 1, -1, -1)],
                     **extra[code]})
     out.sort(key=lambda r: -r["rating"][-1])
     return out
@@ -734,7 +736,7 @@ def run_world(out_dir, now_utc):
     meta = {"benchmark": "VTI", "benchmark_name": "VTI (Vanguard Total Stock Market)",
             "last_date": vti.index[-1].strftime("%Y-%m-%d"), "window": WINDOW, "lookback": LOOKBACK,
             "generated_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")}
-    dates = [d.strftime("%Y-%m-%d") for d in vti.index[-WINDOW:]]
+    dates = [d.strftime("%Y-%m-%d") for d in vti.index[-HISTORY:]]
     with open(os.path.join(out_dir, "world.json"), "w", encoding="utf-8") as f:
         json.dump({"meta": meta, "dates": dates, "rows": rows}, f, ensure_ascii=False, separators=(",", ":"))
     log(f"  -> {len(rows)} índices · último día {meta['last_date']}")
@@ -801,16 +803,16 @@ def run_country(code, cfg, usd, now_utc):
     log(f"  barras de 4 h disponibles: {len(h4)}")
     sess = bench.index
     for ysym, v in stk.items():
-        v["mn"], v["md"], v["mr"] = macd4h_signal(h4.get(ysym), sess, v["hr"])
+        v["mn"], v["md"], v["mr"] = macd4h_signal(h4.get(ysym), sess, v["hr"][-WINDOW:])
     by_t = {uni[y]["t"]: v for y, v in stk.items()}
     for r in rows:                                    # lista de líderes: rating, gráficos y señales por acción
         v = by_t.get(r["t"])
         if v:
-            r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], px=v["px"])
+            r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], pw=v["pw"])
         else:
             r.update(mn=None, md=None, mr=None)
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
-    ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-WINDOW:]]
+    ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
 
     dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
     history = [{"date": d, "total": sum(sd.values()), "sectors": sd}
