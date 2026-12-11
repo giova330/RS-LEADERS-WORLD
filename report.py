@@ -235,7 +235,7 @@ def build(countries, data_dir=DATA, base_url=""):
               '<span><span class="ld" style="background:#2563d8;border:1px solid #cfe3ff"></span>Nuevo máximo de precio</span>'
               '<span><span class="macd">MACD 4h ▼</span> histograma 4 h &lt; 0 tras un máximo de RS</span>'
               '<span><span class="macd neg">MACD 4h &lt; 0</span> sin máximo de RS previo</span>'
-              '<span><span class="lead">RS ▲</span> RS en máximos antes que el precio</span></div>')
+              '<span><span class="lead">RS ▲</span> RS en máximos antes que el precio</span>')
     page = (f'<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>RS Leaders · líderes de fuerza relativa</title><style>{CSS}</style></head><body><div class=\"wrap\">"
             f'<h1>RS Leaders · líderes de fuerza relativa</h1>'
