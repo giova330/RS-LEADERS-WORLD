@@ -479,6 +479,8 @@ def analyze(df, bench):
     hr_s, hp_s = flag(brk), flag(close > prior_px)
     c6 = float(close.iloc[-6]) if len(close) >= 6 else float("nan")
     pw = round((float(close.iloc[-1]) / c6 - 1) * 100, 2) if np.isfinite(c6) and c6 else None   # rendimiento de la última semana (5 sesiones)
+    c16 = float(close.iloc[-16]) if len(close) >= 16 else float("nan")
+    p15 = round((float(close.iloc[-1]) / c16 - 1) * 100, 2) if np.isfinite(c16) and c16 else None   # rendimiento de las últimas 15 sesiones
     base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
     sp = None
     if np.isfinite(base) and base:
@@ -486,7 +488,7 @@ def analyze(df, bench):
     return {
         "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s[-WINDOW:], hp_s[-WINDOW:]),
         "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
-        "pw": pw, "sp": sp, "vr": vr, "d21": d21, "d50": d50,
+        "pw": pw, "p15": p15, "sp": sp, "vr": vr, "d21": d21, "d50": d50,
         "score": score, "rs5": rs5, "rs20": rs20,
         "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
         "qualifies": qualifies, "ago": ago, "above": above,
@@ -498,7 +500,7 @@ def analyze(df, bench):
 def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
-            "hr": m["hr"], "hp": m["hp"], "pw": m["pw"], "sp": m["sp"],
+            "hr": m["hr"], "hp": m["hp"], "pw": m["pw"], "p15": m["p15"], "sp": m["sp"],
             "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None,
             "hist": m["hist"]}
 
@@ -544,6 +546,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
         prior_rs = rs.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
         prior_px = idx_px.shift(1).rolling(LOOKBACK, min_periods=LOOKBACK).max()
         pw_i = round(float(idx_px.iloc[-1] / idx_px.iloc[-6] - 1) * 100, 2)
+        p15_i = round(float(idx_px.iloc[-1] / idx_px.iloc[-16] - 1) * 100, 2)
         hr_l = (rs > prior_rs).iloc[-HISTORY:].astype(int).tolist()
         hp_l = (idx_px > prior_px).iloc[-HISTORY:].astype(int).tolist()
         mn_i = md_i = mr_i = None
@@ -555,7 +558,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
                 mn_i, md_i, mr_i = macd4h_signal((1 + ew4).cumprod(), sess, hr_l[-WINDOW:])
         extra[ind] = {
             "hr": hr_l, "hp": hp_l,
-            "pw": pw_i,
+            "pw": pw_i, "p15": p15_i,
             "ld": lead_signal(hr_l[-WINDOW:], hp_l[-WINDOW:]), "mn": mn_i, "md": md_i, "mr": mr_i,
             "dp": round(float(idx_px.iloc[-1] / idx_px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
         }
@@ -581,7 +584,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
                 continue
             members.append({
                 "t": info[x]["t"], "n": info[x]["name"], "p": clean(v["price"], 4),
-                "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "sp": v["sp"],
+                "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "p15": v["p15"], "sp": v["sp"],
                 "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
                 "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
                 "ld": v["lead"], "dp": clean(v["dp"], 1), "mn": v["mn"], "md": v["md"], "mr": v["mr"],
@@ -608,6 +611,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
             "hr": extra[ind]["hr"],
             "hp": extra[ind]["hp"],
             "pw": extra[ind]["pw"],
+            "p15": extra[ind]["p15"],
             "lead": extra[ind]["ld"],
             "mn": extra[ind]["mn"],
             "md": extra[ind]["md"],
@@ -666,12 +670,13 @@ def index_table(items, vti, h4=None):
         hp = (px > prior_px).iloc[-HISTORY:].astype(int).tolist()
         hr10, hp10 = hr[-WINDOW:], hp[-WINDOW:]
         pw = round(float(px.iloc[-1] / px.iloc[-6] - 1) * 100, 2)
+        p15 = round(float(px.iloc[-1] / px.iloc[-16] - 1) * 100, 2)
         base = float(rs.iloc[-253])
         last_hr = [i for i, v in enumerate(hr10) if v]
         mn, md, mr = macd4h_signal((h4 or {}).get(it["code"]), vti.index, hr10)
         lines[it["code"]], scores[it["code"]] = rs, sc
         extra[it["code"]] = {
-            "hr": hr, "hp": hp, "pw": pw,
+            "hr": hr, "hp": hp, "pw": pw, "p15": p15,
             "sp": [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]],
             "ago": (WINDOW - 1 - last_hr[-1]) if last_hr else None,
             "lead": lead_signal(hr10, hp10),
@@ -819,7 +824,7 @@ def run_country(code, cfg, usd, now_utc):
     for r in rows:                                    # lista de líderes: rating, gráficos y señales por acción
         v = by_t.get(r["t"])
         if v:
-            r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], pw=v["pw"])
+            r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], pw=v["pw"], p15=v["p15"])
         else:
             r.update(mn=None, md=None, mr=None)
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)

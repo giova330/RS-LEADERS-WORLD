@@ -141,11 +141,11 @@ button.btn.sm{padding:5px 11px;font-size:13px}
 .dtbl th .ar{color:var(--accent)}
 .dtbl th{white-space:normal;line-height:1.2;vertical-align:bottom;padding:6px 5px}
 .rtbl{font-size:13px}
-.rtbl>thead>tr>th,.rtbl>tbody>tr>td{padding:7px 6px}
+.rtbl>thead>tr>th,.rtbl>tbody>tr>td{padding:7px 5px}
 .rtbl>thead>tr>th{white-space:normal;line-height:1.2;vertical-align:bottom;font-size:12px}
 .rtbl>tbody>tr.detail>td{padding:0}
 .rtbl>tbody>tr>td:nth-child(2){white-space:normal;min-width:120px;max-width:200px}
-.rtbl td.sec{max-width:115px}
+.rtbl td.sec{max-width:100px}
 .lead,.macd{padding:1px 7px;font-size:12px}
 .pb{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:rgba(61,220,151,.14);border:1px solid rgba(61,220,151,.55);color:#3ddc97}
 .pb.hi{background:rgba(61,220,151,.34);color:#d9ffee}
@@ -344,6 +344,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   };
   const HLTIP = "Evolución del rating en las últimas 20 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio. Punto doble: ambos a la vez. Pulsa el título para ordenar por el número de nuevos máximos en esas 20 sesiones (cada máximo de RS y cada máximo de precio suman 1; un día con ambos suma 2).";
   const PWTIP = "Rendimiento de la última semana: porcentaje de subida o bajada del precio en las últimas 5 sesiones.";
+  const P15TIP = "Rendimiento de las últimas 15 sesiones: porcentaje de subida o bajada del precio en ese periodo.";
   const COLS = [
     {k:"t",        label:"Ticker",              type:"str"},
     {k:"name",     label:"Empresa",             type:"str"},
@@ -357,6 +358,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"rt",       label:"Rating hoy",          type:"num", r:1, tip:"Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país."},
     {k:"hl",       label:"Rating · 20 s",       type:"num", r:1, tip:HLTIP},
     {k:"pw",       label:"Perf. última semana", type:"num", r:1, tip:PWTIP},
+    {k:"p15",       label:"Perf. 15 sesiones", type:"num", r:1, tip:P15TIP},
     {k:"lead",     label:"RS antes que precio", type:"num", r:1},
     {k:"macd",     label:"MACD 4h",             type:"num", r:1}
   ];
@@ -597,6 +599,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="r">${r.rt == null ? "—" : `<span class="rt" style="background:${ratingBg(r.rt)}">${r.rt}</span>`}</td>
         <td>${ratingChart({ratings: r.rts, hr: r.hr, hp: r.hp})}</td>
         <td class="r">${perfCell(r.pw)}</td>
+        <td class="r">${perfCell(r.p15)}</td>
         <td class="r">${leadCell(r.lead, r.dp, "la acción")}</td>
         <td class="r">${macdCell(r.mn, r.md, r.mr, "la acción")}</td>
       </tr>`;
@@ -634,6 +637,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"rating",   label:"Rating hoy",   num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre todas las industrias."},
     {k:"hl",        label:"Rating · 20 s", num:1, tip:HLTIP},
     {k:"pw",        label:"Perf. última semana", num:1, tip:PWTIP},
+    {k:"p15",        label:"Perf. 15 sesiones", num:1, tip:P15TIP},
     {k:"leadS",    label:"RS antes que precio", num:1, tip:"Nuevo máximo de RS de la industria (250 sesiones) sin que su precio haya hecho nuevo máximo todavía. Pasa el ratón por la etiqueta para ver cuánto le falta al precio."},
     {k:"macdS",    label:"MACD 4h", num:1, tip:"Histograma del MACD en 4 horas (12, 26, 9) del índice de la industria por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas (últimas 10). Gris «< 0»: sin ese máximo de RS previo. El texto indica desde hace cuántas sesiones es negativo."},
     {k:"__spark__",label:"Tendencia 60 s", tip:"Línea RS de la industria (su precio ÷ el índice de referencia) en 60 sesiones. Verde: sube, la industria supera al mercado. Rojo: baja."}
@@ -733,6 +737,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="num"><span class="rt" style="background:${ratingBg(a.rt)}">${a.rt}</span></td>
         <td>${ratingChart(rr)}</td>
         <td class="num">${perfCell(a.pw)}</td>
+        <td class="num">${perfCell(a.p15)}</td>
         <td>${spark(a.sp)}</td>
       </tr>`;
     }).join("");
@@ -749,8 +754,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <th class="num" title="Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país.">Rating hoy</th>
         <th data-msort="hl" tabindex="0" aria-sort="${ms === "hl" ? "descending" : ms === "hlAsc" ? "ascending" : "none"}" title="${esc(HLTIP)}">Rating · 20 s <span class="ar">${ms === "hl" ? "↓" : ms === "hlAsc" ? "↑" : "↕"}</span></th>
         <th class="num" title="${esc(PWTIP)}">Perf. última semana</th>
+        <th class="num" title="${esc(P15TIP)}">Perf. 15 sesiones</th>
         <th title="Línea RS de la acción en 60 sesiones. Verde: sube, supera al mercado. Rojo: baja.">Tendencia 60 s</th>
-      </tr></thead><tbody>${body || `<tr><td colspan="13" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
+      </tr></thead><tbody>${body || `<tr><td colspan="14" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
     </div></td></tr>`;
   }
   function renderIndustries(){
@@ -788,6 +794,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="num"><span class="rk">${r.rating}</span></td>
         <td>${ratingChart(r)}</td>
         <td class="num">${perfCell(r.pw)}</td>
+        <td class="num">${perfCell(r.p15)}</td>
         <td class="num">${leadCell(r.lead, r.dp, "la industria")}</td>
         <td class="num">${macdCell(r.mn, r.md, r.mr, "la industria")}</td>
         <td>${spark(r.spark)}</td>
@@ -808,6 +815,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"rating", label:"Rating hoy",    num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre los índices de todos los países."},
     {k:"hl",     label:"Rating · 20 s", num:1, tip:HLTIP},
     {k:"pw",     label:"Perf. última semana", num:1, tip:PWTIP},
+    {k:"p15",     label:"Perf. 15 sesiones", num:1, tip:P15TIP},
     {k:"leadS",  label:"RS antes que precio", num:1, tip:"Nuevo máximo de RS del índice sin que su precio haya hecho nuevo máximo todavía."},
     {k:"macdS",  label:"MACD 4h",       num:1, tip:"Histograma del MACD en 4 horas (12, 26, 9) del índice por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas. Gris «< 0»: sin ese máximo de RS previo."},
     {k:"__s__",  label:"Tendencia 60 s", tip:"Línea RS del índice (índice ÷ VTI) en 60 sesiones. Verde: sube. Rojo: baja."}
@@ -859,6 +867,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <td class="num"><span class="rk">${r.rating}</span></td>
       <td>${ratingChart({ratings: r.ratings, hr: r.hr, hp: r.hp, dates: w.dates})}</td>
       <td class="num">${perfCell(r.pw)}</td>
+      <td class="num">${perfCell(r.p15)}</td>
       <td class="num">${leadCell(r.lead, r.dp, "el índice")}</td>
       <td class="num">${macdCell(r.mn, r.md, r.mr, "el índice")}</td>
       <td>${spark(r.sp)}</td>
