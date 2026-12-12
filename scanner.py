@@ -445,6 +445,16 @@ def analyze(df, bench):
     adr = float(((hi / lo).mean() - 1) * 100) if len(hi) == ADR_PERIOD else float("nan")
     vol10 = float(df["Volume"].iloc[-10:].mean())
     value_local = float(df["Close"].iloc[-30:].mean() * df["Volume"].iloc[-30:].mean())
+    # secado de volumen (últimas 5 sesiones frente a la media de 50) y distancia a las medias de 21 y 50 sesiones
+    cl, vol = df["Close"].dropna(), df["Volume"].dropna()
+    vr = d21 = d50 = None
+    if len(vol) >= 50:
+        v50 = float(vol.iloc[-50:].mean())
+        vr = round(float(vol.iloc[-5:].mean()) / v50, 2) if v50 else None
+    if len(cl) >= 50:
+        ema21, sma50 = float(cl.ewm(span=21, adjust=False).mean().iloc[-1]), float(cl.iloc[-50:].mean())
+        d21 = round((float(cl.iloc[-1]) / ema21 - 1) * 100, 1) if ema21 else None
+        d50 = round((float(cl.iloc[-1]) / sma50 - 1) * 100, 1) if sma50 else None
     rs_max = float(rs.iloc[-LOOKBACK:].max())
     score = rs5 = rs20 = float("nan")
     if len(rs) >= 253:
@@ -476,7 +486,7 @@ def analyze(df, bench):
     return {
         "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s[-WINDOW:], hp_s[-WINDOW:]),
         "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
-        "pw": pw, "sp": sp,
+        "pw": pw, "sp": sp, "vr": vr, "d21": d21, "d50": d50,
         "score": score, "rs5": rs5, "rs20": rs20,
         "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
         "qualifies": qualifies, "ago": ago, "above": above,
@@ -792,7 +802,8 @@ def run_country(code, cfg, usd, now_utc):
             rows.append({**info, "price": clean(m["price"], 4), "adr": clean(m["adr"], 2),
                          "vol10": clean(m["vol10"], 0), "value_usd": clean(value_usd, 0),
                          "ago": m["ago"], "rs": clean(m["rs"], 6), "rs_ratio": clean(m["rs_ratio"], 4),
-                         "above": clean(m["above"], 2), "lead": m["lead"], "dp": clean(m["dp"], 1)})
+                         "above": clean(m["above"], 2), "lead": m["lead"], "dp": clean(m["dp"], 1),
+                         "vr": m["vr"], "d21": m["d21"], "d50": m["d50"]})
     rows.sort(key=lambda r: (r["ago"], -(r["above"] or 0)))
 
     qual = {}
