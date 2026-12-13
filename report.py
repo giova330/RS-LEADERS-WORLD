@@ -147,17 +147,17 @@ def rating_chart(ratings, hr, hp, dates):
 def lead_cell(ld, dp):
     if ld is None:
         return '<span class="muted">—</span>'
-    when = "hoy" if ld == 0 else f"hace {ld} s"
+    when = "hoy" if ld == 0 else f"hace {ld} ses."
     extra = f" (el precio está un {es(abs(dp), 2)}% por debajo de su máximo de 250 sesiones)" if dp is not None else ""
     return f'<span class="lead" title="{esc("Nuevo máximo de RS " + when + " sin nuevo máximo de precio" + extra)}">RS ▲ {when}</span>'
 
 
 def macd_cell(mn, md, mr):
     if mr is not None:
-        when = "hoy" if md == 0 else f"hace {md} s"
-        return f'<span class="macd" title="{esc(f"Histograma MACD 4h < 0 {when}; antes hubo un nuevo máximo de RS hace {mr} s.")}">MACD 4h ▼ {when}</span>'
+        when = "hoy" if md == 0 else f"hace {md} ses."
+        return f'<span class="macd" title="{esc(f"Histograma MACD 4h < 0 {when}; antes hubo un nuevo máximo de RS hace {mr} ses.")}">MACD 4h ▼ {when}</span>'
     if mn and mn > 0:
-        suffix = "" if md is None else (" · hoy" if md == 0 else f" · {md} s")
+        suffix = "" if md is None else (" · hoy" if md == 0 else f" · {md} ses.")
         return f'<span class="macd neg" title="Histograma MACD 4h por debajo de 0, sin máximo de RS previo.">MACD 4h &lt; 0{suffix}</span>'
     return '<span class="muted">—</span>'
 
