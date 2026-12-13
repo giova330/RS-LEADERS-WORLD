@@ -292,6 +292,23 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     <div id="coverage"></div>
     <p class="foot">Actualización diaria · GitHub Actions. Solo para investigación. La fuerza relativa es un cociente de precios, no una recomendación. Los datos pueden llegar con retraso o incompletos. Confirma el gráfico y la liquidez antes de actuar.</p>
   </section>
+
+  <details class="panel sec-panel" id="monthly-sec">
+    <summary><h2 id="h-mon">Scan · MACD mensual por debajo de 0</h2></summary>
+    <div class="sec-body">
+      <p class="muted" id="mon-lede">Acciones del país seleccionado con el histograma del MACD (12, 26, 9) en velas mensuales por debajo de 0.</p>
+      <div class="ind-tools">
+        <div class="f"><label for="m-q">Buscar</label><input id="m-q" type="search" placeholder="Ticker o empresa" autocomplete="off"></div>
+        <div class="f"><label for="m-sec">Sector</label><select id="m-sec"><option value="">Todos</option></select></div>
+        <label class="chk" title="Solo las acciones que además están en la lista de líderes de fuerza relativa"><input type="checkbox" id="m-ls"> Solo las de la lista RS</label>
+      </div>
+      <div class="tablewrap ind-wrap">
+        <table id="mtbl" class="rtbl"><thead><tr id="mhead"></tr></thead><tbody id="mtbody"></tbody></table>
+        <div class="empty" id="mempty" hidden></div>
+      </div>
+      <div style="margin-top:12px"><button class="btn" id="mon-more" type="button" hidden></button></div>
+    </div>
+  </details>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -387,7 +404,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   const nf0 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:0});
   const nf2 = new Intl.NumberFormat("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 
-  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", dDay:null, world:null, wSortKey:"rating", wSortDir:-1, leadOnly:false, macdOnly:false, negOnly:false, pbOnly:false, iLead:false, iMacd:false, iNeg:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
+  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", dDay:null, mon:null, world:null, wSortKey:"rating", wSortDir:-1, leadOnly:false, macdOnly:false, negOnly:false, pbOnly:false, iLead:false, iMacd:false, iNeg:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
 
   // ---------- formato ----------
   function fmtBig(v){
@@ -446,7 +463,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       renderMissing(c);
       return;
     }
-    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set(); state.mSort = null; state.dDay = null; state.leadOnly = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.pbOnly = false; $("f-pb").checked = false; state.iLead = false; $("f-lead").checked = false; $("i-lead").checked = false; state.iMacd = false; $("i-macd").checked = false; state.iNeg = false; $("i-neg").checked = false;
+    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set(); state.mSort = null; state.dDay = null; state.mon = monDefault(); $("m-q").value = ""; $("m-ls").checked = false; state.leadOnly = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.pbOnly = false; $("f-pb").checked = false; state.iLead = false; $("f-lead").checked = false; $("i-lead").checked = false; state.iMacd = false; $("i-macd").checked = false; state.iNeg = false; $("i-neg").checked = false;
     resetFilters();
     renderAll();
   }
@@ -509,7 +526,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("st-bench").textContent = meta.benchmark_name;
     $("st-bench-s").textContent = `Ticker ${meta.benchmark} · ${meta.currency}`;
     $("asof").textContent = "Datos a: " + new Date(meta.generated_at).toLocaleString("es-ES", {dateStyle:"medium", timeStyle:"short"});
-    fillSectorSelect(); renderIndustries(); renderHead(); renderBody(); renderNotes();
+    fillSectorSelect(); renderIndustries(); renderHead(); renderBody(); renderNotes(); renderMonthly();
   }
 
   const nf1 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:1});
@@ -651,6 +668,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <p><strong>Composición de la lista RS.</strong> Los dos gráficos de anillo reparten las acciones que están en la lista RS (nuevo máximo de RS de ${m.lookback} sesiones en las últimas ${m.window} sesiones) entre sectores e industrias, para la sesión elegida (por defecto la última). El número del centro es la cantidad de sectores o industrias con al menos una acción en la lista. Al pasar el ratón por una porción se ve también el porcentaje de acciones líquidas del sector o industria que están en la lista (mínimo 3 acciones por grupo).</p>
       <p><strong>Índices del mundo.</strong> Para cada país se usa su índice de referencia (el mismo benchmark de ese país), convertido a dólares con el tipo de cambio diario de Yahoo Finance, y se divide entre VTI para obtener su línea RS. El rating 1-99 compara los índices entre sí; el resto de columnas se calculan igual que en las industrias, tomando como calendario las sesiones de VTI.</p>
       <p><strong>Retroceso tras ruptura.</strong> Combina tres columnas: la ruptura de RS fue fuerte («Sobre máx. previo» de +2% o más), no es de hoy («Sesiones atrás» de 3 o más) y la RS ya ha cedido un poco («RS vs máx. 250s» entre el 93% y el 98,5%). Cuando se cumplen las tres aparece la etiqueta «Retroceso N/8», donde N cuenta además cinco condiciones de calidad: rating hoy de 80 o más, precio entre un 2% y un 15% por debajo de su máximo de 250 sesiones (retroceso sano, no extendido ni roto), MACD 4h por debajo de 0 (pausa de corto plazo), volumen seco (las últimas 5 sesiones un 20% o más por debajo de la media de 50, señal de que los vendedores no insisten) y precio a menos de un 3% de la media de 21 sesiones (exponencial) o de la de 50 (zona de soporte habitual). Con 6 o más la etiqueta se resalta. Los umbrales están en la constante <code>PB</code> del archivo index.html.</p>
+      <p><strong>Scan · MACD mensual.</strong> El último apartado de la página lista las acciones líquidas del país cuyo histograma del MACD (12, 26, 9) calculado sobre velas mensuales está por debajo de 0. La vela del mes en curso cuenta (como en un gráfico mensual de TradingView), así que el dato puede cambiar hasta que termine el mes. El histograma se muestra en porcentaje del precio y «Meses en negativo» cuenta los meses seguidos con histograma negativo. Solo se evalúan acciones con 40 o más meses de historial.</p>
       <p><strong>MACD 4h.</strong> Se calcula el histograma del MACD (12, 26, 9, sobre el cierre) en 4 horas de cada acción y de cada industria (sobre su índice igual ponderado). Si es negativo hoy, la celda muestra «MACD 4h &lt; 0» en gris y desde cuándo. Si además hubo un nuevo máximo de RS (los puntos azules del gráfico de rating, calculados con cierres diarios) en alguna de las últimas ${m.window} sesiones, en un día anterior a aquel en que el histograma pasó a negativo, la etiqueta pasa a ámbar: «MACD 4h ▼ hace N ses.», donde N son las sesiones desde ese cruce («hoy» si cruzó hoy). Es la fase de retroceso tras un máximo de RS. Las barras de 4 h se construyen con velas de 1 h agrupando 4 velas consecutivas desde la apertura de cada sesión; en EEUU coinciden con las de 4 H de TradingView (9:30-13:30 y 13:30-16:00), pero en otras bolsas el reparto de horas puede diferir algo. Si falta el histórico de 1 h de una acción, no se calcula. También está en la lista de líderes, con casillas de filtro y orden por columna.</p>
       <p><strong>RS antes que precio.</strong> Una acción o industria se marca cuando su línea RS hace un nuevo máximo de ${m.lookback} sesiones en un día en que su precio no hace nuevo máximo, y el precio sigue sin hacerlo desde entonces. Es la señal de que la fuerza relativa se adelanta al precio. El texto «RS ▲ hace N ses.» indica hace cuántas sesiones fue el último máximo de RS, y al pasar el ratón se ve cuánto está el precio por debajo de su máximo. Desaparece cuando el precio confirma con su propio nuevo máximo. En la tabla de industrias se calcula con el índice igual ponderado de la industria.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
@@ -747,8 +765,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       return `<tr class="detail"><td colspan="${colspan}"><div class="dwrap"><p class="muted">Este archivo de datos es anterior a esta versión. Vuelve a ejecutar el escáner de este país en GitHub Actions.</p></div></td></tr>`;
     }
     const LIM = {q2: 1, q5: 4, q10: 9}, ms = state.mSort;
-    const mk = a => ms === "macd" ? macdKey(a) : ms === "lead" ? (a.ld == null ? 99 : a.ld) : (a.ago != null && a.ago <= LIM[ms] ? a.ago : 99);
+    const mk = a => ms === "pb" ? (pbScore(pbm(a)) == null ? 99 : 10 - pbScore(pbm(a))) : ms === "macd" ? macdKey(a) : ms === "lead" ? (a.ld == null ? 99 : a.ld) : (a.ago != null && a.ago <= LIM[ms] ? a.ago : 99);
     const hlv = a => countHL(a.hr, a.hp);
+    const pbm = a => ({above:a.ab, ago:a.ago, rs_ratio:a.rr, rt:a.rt, dp:a.dp, mn:a.mn, vr:a.vr, d21:a.d21, d50:a.d50});
     const m = raw.slice().sort((a, b) => (ms === "hl" ? (hlv(b) - hlv(a)) : ms === "hlAsc" ? (hlv(a) - hlv(b)) : ms ? (mk(a) - mk(b)) : 0) || ((b.sc ?? -1e9) - (a.sc ?? -1e9)));
     const th = (k, label, tip) => `<th class="num" data-msort="${k}" tabindex="0" aria-sort="${ms === k ? "descending" : "none"}" title="${esc(tip)} Pulsa para ver primero las que cumplen; vuelve a pulsar para quitar el orden.">${label} <span class="ar">${ms === k ? "↓" : "↕"}</span></th>`;
     const us = state.data.meta.code === "us";
@@ -773,6 +792,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td>${ratingChart(rr)}</td>
         <td class="num">${perfCell(a.pw)}</td>
         <td class="num">${perfCell(a.p15)}</td>
+        <td class="num">${pbCell(pbm(a))}</td>
         <td>${spark(a.sp)}</td>
       </tr>`;
     }).join("");
@@ -790,8 +810,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <th data-msort="hl" tabindex="0" aria-sort="${ms === "hl" ? "descending" : ms === "hlAsc" ? "ascending" : "none"}" title="${esc(HLTIP)}">Rating · 20 s <span class="ar">${ms === "hl" ? "↓" : ms === "hlAsc" ? "↑" : "↕"}</span></th>
         <th class="num" title="${esc(PWTIP)}">Perf. última semana</th>
         <th class="num" title="${esc(P15TIP)}">Perf. 15 sesiones</th>
+        ${th("pb", "Retroceso tras ruptura", PBTIP)}
         <th title="Línea RS de la acción en 60 sesiones. Verde: sube, supera al mercado. Rojo: baja.">Tendencia 60 s</th>
-      </tr></thead><tbody>${body || `<tr><td colspan="14" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
+      </tr></thead><tbody>${body || `<tr><td colspan="15" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
     </div></td></tr>`;
   }
   function renderIndustries(){
@@ -913,6 +934,75 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     </tr>`).join("");
   }
 
+  // ---------- scan: MACD mensual por debajo de 0 ----------
+  const MON_STEP = 300;
+  const monDefault = () => ({sortKey:"rt", sortDir:-1, q:"", sec:"", ls:false, shown:MON_STEP});
+  const MCOLS = [
+    {k:"t",   label:"Ticker",  str:1},
+    {k:"n",   label:"Empresa", str:1},
+    {k:"s",   label:"Sector",  str:1},
+    {k:"i",   label:"Industria", str:1},
+    {k:"p",   label:"Precio",  num:1},
+    {k:"h",   label:"Hist. MACD 1M", num:1, tip:"Histograma del MACD (12, 26, 9) en velas mensuales, en % del precio para poder compararlo entre acciones. Más negativo = más por debajo de 0."},
+    {k:"m",   label:"Meses en negativo", num:1, tip:"Meses seguidos con el histograma mensual por debajo de 0, contando el mes en curso. 1 = acaba de pasar a negativo."},
+    {k:"rt",  label:"Rating hoy", num:1, tip:"Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país."},
+    {k:"p15", label:"Perf. 15 sesiones", num:1, tip:P15TIP},
+    {k:"ls",  label:"En lista RS", num:1, tip:"✓ si la acción está en la lista de líderes de fuerza relativa (nuevo máximo de RS en las últimas 10 sesiones)."}
+  ];
+  function monRows(){
+    const mo = state.mon, q = mo.q.trim().toLowerCase();
+    const rows = state.data.monthly_macd.rows.filter(r => (!mo.sec || r.s === mo.sec) && (!mo.ls || r.ls) && (!q || r.t.toLowerCase().includes(q) || r.n.toLowerCase().includes(q)));
+    const k = mo.sortKey, dir = mo.sortDir;
+    rows.sort((a, b) => {
+      const x = a[k], y = b[k];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      const c = typeof x === "string" ? x.localeCompare(y, "es") : x - y;
+      return (c * dir) || ((b.rt ?? 0) - (a.rt ?? 0));
+    });
+    return rows;
+  }
+  function renderMonthly(){
+    const d = state.data.monthly_macd, mo = state.mon, c = COUNTRIES.find(x => x.code === state.code);
+    if (!d) {
+      $("mhead").innerHTML = ""; $("mtbody").innerHTML = ""; $("mon-more").hidden = true; $("mempty").hidden = false;
+      $("mempty").innerHTML = `<strong>Sin datos del MACD mensual</strong>${oldData}`;
+      $("mon-lede").textContent = `${c.flag} ${c.name}: todavía no hay datos del MACD mensual.`;
+      return;
+    }
+    $("mempty").hidden = true;
+    const secs = [...new Set(d.rows.map(r => r.s))].sort((a, b) => a.localeCompare(b, "es"));
+    $("m-sec").innerHTML = `<option value="">Todos</option>` + secs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    $("m-sec").value = mo.sec;
+    $("mon-lede").textContent = `${c.flag} ${c.name}: ${nf0.format(d.negative)} de ${nf0.format(d.evaluated)} acciones evaluadas tienen el histograma del MACD (12, 26, 9) mensual por debajo de 0${d.last_month ? ` (último mes: ${d.last_month}, el mes en curso incluido)` : ""}. Solo se evalúan acciones con 40 o más meses de historial.`;
+    $("mhead").innerHTML = MCOLS.map(col => {
+      const on = mo.sortKey === col.k;
+      return `<th class="${col.num ? "num" : ""}" data-k="${col.k}" title="${esc(col.tip || "")}" scope="col" tabindex="0" aria-sort="${on ? (mo.sortDir === 1 ? "ascending" : "descending") : "none"}">${esc(col.label)} <span class="ar">${on ? (mo.sortDir === 1 ? "↑" : "↓") : "↕"}</span></th>`;
+    }).join("");
+    const rows = monRows(), us = state.code === "us";
+    $("mtbody").innerHTML = rows.slice(0, mo.shown).map(r => {
+      const [ex, sym] = r.t.includes(":") ? r.t.split(":") : ["", r.t];
+      const url = "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(r.t);
+      return `<tr>
+        <td><a class="tk" href="${url}" target="_blank" rel="noopener" title="Abrir el gráfico en TradingView">${esc(sym)}</a>${us ? "" : `<span class="ex">${esc(ex)}</span>`}</td>
+        <td class="name" title="${esc(r.n)}">${esc(r.n)}</td>
+        <td class="sec" title="${esc(r.s)}">${esc(r.s)}</td>
+        <td class="sec" title="${esc(r.i)}">${esc(r.i || "—")}</td>
+        <td class="num">${fmtPrice(r.p)}</td>
+        <td class="num neg">${nf2.format(r.h)}%</td>
+        <td class="num">${r.m}</td>
+        <td class="num">${r.rt == null ? "—" : `<span class="rt" style="background:${ratingBg(r.rt)}">${r.rt}</span>`}</td>
+        <td class="num">${perfCell(r.p15)}</td>
+        <td class="num">${r.ls ? `<span class="pos">✓</span>` : `<span class="muted">—</span>`}</td>
+      </tr>`;
+    }).join("");
+    if (!rows.length) { $("mempty").hidden = false; $("mempty").innerHTML = `<strong>Sin acciones</strong>Ninguna acción cumple los filtros actuales.`; }
+    const left = rows.length - mo.shown;
+    $("mon-more").hidden = left <= 0;
+    if (left > 0) $("mon-more").textContent = `Mostrar ${Math.min(MON_STEP, left)} más (quedan ${nf0.format(left)})`;
+  }
+
   // ---------- acciones ----------
   function csvCell(v){ v = v == null ? "" : String(v); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
   function downloadCsv(){
@@ -1007,6 +1097,17 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("itbody").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("th[data-msort]")) { e.preventDefault(); e.target.click(); } });
     $("f-lead").addEventListener("change", e => { state.leadOnly = e.target.checked; renderBody(); });
     $("f-macd").addEventListener("change", e => { state.macdOnly = e.target.checked; renderBody(); });
+    $("mhead").addEventListener("click", e => {
+      const th = e.target.closest("th[data-k]"); if (!th || !state.data) return;
+      const k = th.dataset.k, mo = state.mon;
+      if (mo.sortKey === k) mo.sortDir *= -1; else { mo.sortKey = k; mo.sortDir = (k === "t" || k === "n" || k === "s" || k === "i" || k === "h") ? 1 : -1; }
+      renderMonthly();
+    });
+    $("mhead").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("th[data-k]")) { e.preventDefault(); e.target.click(); } });
+    $("m-q").addEventListener("input", e => { state.mon.q = e.target.value; state.mon.shown = MON_STEP; renderMonthly(); });
+    $("m-sec").addEventListener("change", e => { state.mon.sec = e.target.value; state.mon.shown = MON_STEP; renderMonthly(); });
+    $("m-ls").addEventListener("change", e => { state.mon.ls = e.target.checked; state.mon.shown = MON_STEP; renderMonthly(); });
+    $("mon-more").addEventListener("click", () => { state.mon.shown += MON_STEP; renderMonthly(); });
     $("f-neg").addEventListener("change", e => { state.negOnly = e.target.checked; renderBody(); });
     $("f-pb").addEventListener("change", e => { state.pbOnly = e.target.checked; renderBody(); });
     $("i-lead").addEventListener("change", e => { state.iLead = e.target.checked; renderIndustries(); });

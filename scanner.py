@@ -503,7 +503,8 @@ def stk_entry(m, value_usd):
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
             "hr": m["hr"], "hp": m["hp"], "pw": m["pw"], "p15": m["p15"], "sp": m["sp"],
             "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None,
-            "hist": m["hist"], "vr": m["vr"]}
+            "hist": m["hist"], "vr": m["vr"],
+            "above": m["above"], "rs_ratio": m["rs_ratio"], "d21": m["d21"], "d50": m["d50"]}
 
 
 def add_ratings(stk):
@@ -603,7 +604,8 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
                 "rt": v["rt"], "r": v["rts"], "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "p15": v["p15"], "sp": v["sp"],
                 "d1": clean(v["rs1"], 2), "d5": clean(v["rs5"], 2), "d20": clean(v["rs20"], 2),
                 "ago": v["ago"], "sc": clean(v["score"] * 100, 1),
-                "ld": v["lead"], "dp": clean(v["dp"], 1), "mn": v["mn"], "md": v["md"], "mr": v["mr"],
+                "ld": v["lead"], "dp": clean(v["dp"], 1),
+                "ab": clean(v["above"], 2), "rr": clean(v["rs_ratio"], 4), "vr": v["vr"], "d21": v["d21"], "d50": v["d50"], "mn": v["mn"], "md": v["md"], "mr": v["mr"],
             })
         members.sort(key=lambda a: -(a["sc"] if a["sc"] is not None else -1e9))
         # acciones de la industria con ruptura de RS en las últimas 2 / 5 / 10 sesiones (ago = sesiones desde la ruptura)
@@ -663,6 +665,67 @@ def group_rs_lines(closes, info, bench, key="sector"):
             continue
         out[name] = [round(float(v), 3) for v in (rs / rs.iloc[0] * 100)]
     return out
+
+
+def download_monthly(symbols, chunk=100):
+    """Cierres mensuales (10 años) de cada acción; el último es el mes en curso. Solo series con 40 o más meses."""
+    out = {}
+    for i in range(0, len(symbols), chunk):
+        part = symbols[i:i + chunk]
+        df = None
+        for attempt in range(3):
+            try:
+                df = yf.download(part, period="10y", interval="1mo", auto_adjust=True,
+                                 group_by="ticker", threads=True, progress=False)
+                break
+            except Exception as e:  # noqa: BLE001
+                log(f"    reintento 1mo {attempt + 1}: {e}")
+                time.sleep(3 * (attempt + 1))
+        if df is None or df.empty:
+            continue
+        if isinstance(df.columns, pd.MultiIndex):
+            top = set(df.columns.get_level_values(0))
+            items = [(sym, df[sym]) for sym in part if sym in top]
+        else:
+            items = [(part[0], df)]
+        for sym, sub in items:
+            if "Close" not in sub:
+                continue
+            c = sub["Close"].dropna().astype(float)
+            if len(c) >= 40:
+                out[sym] = c
+        log(f"    mensuales descargadas {min(i + chunk, len(symbols))}/{len(symbols)}")
+        time.sleep(1.0)
+    return out
+
+
+def monthly_scan(mon, stk, info):
+    """Acciones con el histograma del MACD (12, 26, 9) mensual por debajo de 0 (incluye el mes en curso).
+
+    h = histograma en % del precio (comparable entre acciones); m = meses seguidos en negativo.
+    """
+    rows = []
+    for ysym, c in mon.items():
+        if ysym not in stk:
+            continue
+        hist = macd_hist(c)
+        h = float(hist.iloc[-1])
+        if not np.isfinite(h) or h >= 0:
+            continue
+        streak = 0
+        for v in hist.to_numpy()[::-1]:
+            if v < 0:
+                streak += 1
+            else:
+                break
+        v, i = stk[ysym], info[ysym]
+        rows.append({"t": i["t"], "n": i["name"], "s": i["sector"], "i": i["industry"],
+                     "p": round(float(v["price"]), 4), "h": round(h / float(c.iloc[-1]) * 100, 2),
+                     "m": min(streak, 60), "rt": v["rt"], "p15": v["p15"], "ls": 1 if v["ago"] is not None else 0})
+    rows.sort(key=lambda r: -(r["rt"] or 0))
+    last = max((c.index[-1] for c in mon.values()), default=None)
+    return {"evaluated": len([y for y in mon if y in stk]), "negative": len(rows),
+            "last_month": last.strftime("%Y-%m") if last is not None else None, "rows": rows}
 
 
 def sector_history(stk, info):
@@ -876,6 +939,10 @@ def run_country(code, cfg, usd, now_utc):
             r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], pw=v["pw"], p15=v["p15"])
         else:
             r.update(mn=None, md=None, mr=None)
+    mon = download_monthly(list(stk))
+    log(f"  series mensuales: {len(mon)}")
+    monthly = monthly_scan(mon, stk, uni)
+    log(f"  MACD mensual < 0: {monthly['negative']} de {monthly['evaluated']}")
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
     ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
 
@@ -892,6 +959,7 @@ def run_country(code, cfg, usd, now_utc):
     log(f"  -> {len(rows)} acciones califican · {len(industries)} industrias · último día {dates[-1]}")
     return {"meta": meta, "rows": rows, "history": history,
             "sector_hist": {"dates": dates, "sectors": sector_history(stk, uni)},
+            "monthly_macd": monthly,
             "sector_rs": {"dates": [d.strftime("%Y-%m-%d") for d in bench.index[-RSL_N:]], "sectors": group_rs_lines(closes, uni, bench)},
             "industry_dates": ind_dates, "industries": industries}
 
