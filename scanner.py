@@ -699,13 +699,14 @@ def download_monthly(symbols, chunk=100):
     return out
 
 
-def monthly_scan(mon, stk, info):
-    """Acciones con el histograma del MACD (12, 26, 9) mensual por debajo de 0 (incluye el mes en curso).
+def tf_scan(series_map, stk, info, fmt, last=None, registry=None):
+    """Acciones con el histograma del MACD (12, 26, 9) por debajo de 0 en el marco temporal de las series dadas
+    (mensual, semanal o diario; la última vela es la del periodo en curso).
 
-    h = histograma en % del precio (comparable entre acciones); m = meses seguidos en negativo.
+    h = histograma en % del precio (comparable entre acciones); m = periodos seguidos en negativo.
     """
     rows = []
-    for ysym, c in mon.items():
+    for ysym, c in series_map.items():
         if ysym not in stk:
             continue
         hist = macd_hist(c)
@@ -719,13 +720,20 @@ def monthly_scan(mon, stk, info):
             else:
                 break
         v, i = stk[ysym], info[ysym]
-        rows.append({"t": i["t"], "n": i["name"], "s": i["sector"], "i": i["industry"],
-                     "p": round(float(v["price"]), 4), "h": round(h / float(c.iloc[-1]) * 100, 2),
-                     "m": min(streak, 60), "rt": v["rt"], "p15": v["p15"], "ls": 1 if v["ago"] is not None else 0})
-    rows.sort(key=lambda r: -(r["rt"] or 0))
-    last = max((c.index[-1] for c in mon.values()), default=None)
-    return {"evaluated": len([y for y in mon if y in stk]), "negative": len(rows),
-            "last_month": last.strftime("%Y-%m") if last is not None else None, "rows": rows}
+        rows.append((v["rt"] or 0, {"t": i["t"], "h": round(h / float(c.iloc[-1]) * 100, 2), "m": min(streak, 60)}))
+        if registry is not None and i["t"] not in registry:
+            registry[i["t"]] = {"n": i["name"], "s": i["sector"], "i": i["industry"], "rt": v["rt"], "r": v["rts"],
+                                "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "p15": v["p15"], "sp": v["sp"],
+                                "ls": 1 if v["ago"] is not None else 0}
+    rows = [r for _, r in sorted(rows, key=lambda x: -x[0])]
+    if last is None:
+        lst = max((c.index[-1] for c in series_map.values()), default=None)
+        last = lst.strftime(fmt) if lst is not None else None
+    return {"evaluated": len([y for y in series_map if y in stk]), "negative": len(rows), "last_month": last, "rows": rows}
+
+
+def monthly_scan(mon, stk, info, registry=None):
+    return tf_scan(mon, stk, info, "%Y-%m", registry=registry)
 
 
 def sector_history(stk, info):
@@ -941,8 +949,17 @@ def run_country(code, cfg, usd, now_utc):
             r.update(mn=None, md=None, mr=None)
     mon = download_monthly(list(stk))
     log(f"  series mensuales: {len(mon)}")
-    monthly = monthly_scan(mon, stk, uni)
+    macd_reg = {}
+    monthly = monthly_scan(mon, stk, uni, macd_reg)
     log(f"  MACD mensual < 0: {monthly['negative']} de {monthly['evaluated']}")
+    last_day = bench.index[-1].strftime("%Y-%m-%d")
+    wk = {y: closes[y].dropna().resample("W-FRI").last().dropna() for y in stk if y in closes}
+    wk = {y: c for y, c in wk.items() if len(c) >= 40}
+    dy = {y: closes[y].dropna() for y in stk if y in closes}
+    dy = {y: c for y, c in dy.items() if len(c) >= 60}
+    weekly = tf_scan(wk, stk, uni, "%Y-%m-%d", last_day, macd_reg)
+    daily = tf_scan(dy, stk, uni, "%Y-%m-%d", last_day, macd_reg)
+    log(f"  MACD semanal < 0: {weekly['negative']} de {weekly['evaluated']} · diario < 0: {daily['negative']} de {daily['evaluated']}")
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
     ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
 
@@ -959,7 +976,7 @@ def run_country(code, cfg, usd, now_utc):
     log(f"  -> {len(rows)} acciones califican · {len(industries)} industrias · último día {dates[-1]}")
     return {"meta": meta, "rows": rows, "history": history,
             "sector_hist": {"dates": dates, "sectors": sector_history(stk, uni)},
-            "monthly_macd": monthly,
+            "monthly_macd": monthly, "weekly_macd": weekly, "daily_macd": daily, "macd_stocks": macd_reg,
             "sector_rs": {"dates": [d.strftime("%Y-%m-%d") for d in bench.index[-RSL_N:]], "sectors": group_rs_lines(closes, uni, bench)},
             "industry_dates": ind_dates, "industries": industries}
 
