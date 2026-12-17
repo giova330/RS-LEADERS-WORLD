@@ -109,6 +109,21 @@ FX_LIVE = {
     "AUD": ("AUDUSD=X", False, 1), "SGD": ("SGD=X", True, 1),
 }
 
+# Símbolos de TradingView de los índices (para abrir su gráfico desde la web). Si alguno no abre el gráfico, corrígelo aquí.
+TV_INDEX = {
+    "ca": "TSX:TSX", "mx": "BMV:ME", "br": "BMFBOVESPA:IBOV", "es": "BME:IBC", "de": "XETR:DAX", "fr": "EURONEXT:PX1",
+    "it": "INDEX:FTSEMIB", "uk": "FTSE:UKX", "nl": "EURONEXT:AEX", "be": "EURONEXT:BEL20", "pt": "EURONEXT:PSI20",
+    "ch": "SIX:SMI", "se": "OMXSTO:OMXS30", "dk": "OMXCOP:OMXC25", "no": "OSL:OSEBX", "fi": "OMXHEX:OMXH25",
+    "jp": "TVC:NI225", "hk": "HSI:HSI", "cn": "SSE:000001", "kr": "KRX:KOSPI", "tw": "TWSE:TAIEX",
+    "in": "NSE:NIFTY", "au": "ASX:XJO", "sg": "SGX:STI",
+}
+# EEUU se reparte en tres índices, cada uno cuenta como un índice en sí mismo: (clave, nombre, índice, ticker Yahoo, símbolo TradingView)
+US_INDICES = [
+    ("us-sp500", "EEUU · S&P 500", "S&P 500", "^GSPC", "SP:SPX"),
+    ("us-nasdaq", "EEUU · Nasdaq", "Nasdaq Composite", "^IXIC", "NASDAQ:IXIC"),
+    ("us-dow", "EEUU · Dow Jones", "Dow Jones Industrial", "^DJI", "DJ:DJI"),
+]
+
 TV_URL = "https://scanner.tradingview.com/{market}/scan"
 TV_COLUMN_SETS = [
     ["name", "description", "sector", "industry", "close", "average_volume_10d_calc",
@@ -810,8 +825,8 @@ def index_table(items, vti, h4=None):
     out = []
     for code in lines:
         it = by[code]
-        out.append({"code": code, "name": it["name"], "flag": it.get("flag", ""), "index": it["index"],
-                    "ticker": it["ticker"], "usd": it["usd"],
+        out.append({"code": code, "country": it.get("country", code), "name": it["name"], "flag": it.get("flag", ""),
+                    "index": it["index"], "ticker": it["ticker"], "tv": it.get("tv"), "usd": it["usd"],
                     "rating": [int(rating.loc[code, o]) for o in range(HISTORY - 1, -1, -1)],
                     **extra[code]})
     out.sort(key=lambda r: -r["rating"][-1])
@@ -842,11 +857,18 @@ def run_world(out_dir, now_utc):
     if len(vti) and vti.index[-1].date() == local.date() and local.hour + local.minute / 60 < 16.25:
         vti = vti.iloc[:-1]
     items, h4, fxc = [], {}, {}
+    specs = []
     for code, cfg in COUNTRIES.items():
+        if code == "us":
+            for key, name, idx_name, ticker, tvs in US_INDICES:
+                specs.append((key, code, cfg, name, idx_name, ticker, tvs))
+        else:
+            specs.append((code, code, cfg, cfg["name"], cfg["bench_name"], cfg["bench"], TV_INDEX.get(code)))
+    for key, code, cfg, name, idx_name, ticker, tvs in specs:
         try:
-            hh = yf.Ticker(cfg["bench"]).history(period="2y", auto_adjust=True)
+            hh = yf.Ticker(ticker).history(period="2y", auto_adjust=True)
             if hh is None or hh.empty:
-                log(f"  - {code}: {cfg['bench']} sin datos")
+                log(f"  - {key}: {ticker} sin datos")
                 continue
             ser = norm_index(hh)["Close"].dropna().reindex(vti.index).ffill(limit=3)
             usd = False
@@ -859,13 +881,13 @@ def run_world(out_dir, now_utc):
                     usd = True
             else:
                 usd = True
-            items.append({"code": code, "name": cfg["name"], "flag": cfg["flag"], "index": cfg["bench_name"],
-                          "ticker": cfg["bench"], "px": ser, "usd": usd})
-            b = download_intraday([cfg["bench"]], cfg["tz"], vti.index[-1])
-            if cfg["bench"] in b:
-                h4[code] = b[cfg["bench"]]
+            items.append({"code": key, "country": code, "name": name, "flag": cfg["flag"], "index": idx_name,
+                          "ticker": ticker, "tv": tvs, "px": ser, "usd": usd})
+            b = download_intraday([ticker], cfg["tz"], vti.index[-1])
+            if ticker in b:
+                h4[key] = b[ticker]
         except Exception as e:  # noqa: BLE001
-            log(f"  ! {code}: {e}")
+            log(f"  ! {key}: {e}")
     rows = index_table(items, vti, h4)
     meta = {"benchmark": "VTI", "benchmark_name": "VTI (Vanguard Total Stock Market)",
             "last_date": vti.index[-1].strftime("%Y-%m-%d"), "window": WINDOW, "lookback": LOOKBACK,

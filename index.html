@@ -77,6 +77,7 @@ select:hover,input:hover{border-color:#2f4467}
 .lchart svg:hover .sline{opacity:.45}
 .lchart svg .sline:hover{opacity:1}
 .sline.sale{opacity:.75}
+a.chip{text-decoration:none}
 .tag{font-size:11px;margin-left:4px;padding:0 5px;border-radius:4px}
 .tag.in{background:rgba(61,220,151,.18);color:#3ddc97}
 .tag.out{background:rgba(255,122,138,.16);color:#ff9aa6}
@@ -221,7 +222,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <details class="panel sec-panel"><summary><h2>Composición de la lista RS · rotación de industrias</h2></summary><div class="sec-body">        <p class="muted cap">RS de cada industria frente al índice de referencia, en base 100 hace 15 sesiones. Se ven las 4 mejores de hoy y, en línea discontinua, hasta 3 que han salido del grupo hace poco. Pulsa una industria para filtrar la lista de líderes.</p>
         <div class="chartbox lchart" id="linds"><p class="muted">Cargando…</p></div><div class="legend" id="lileg"></div></div></details>
     </div>
-    <details class="panel sec-panel"><summary><h2>Índices del mundo · performance de las últimas 15 sesiones</h2></summary><div class="sec-body">      <p class="muted cap">Variación porcentual de cada índice (en dólares) desde hace 15 sesiones. Se ven los 5 mejores de hoy y, en línea discontinua, hasta 3 que han salido del grupo hace poco; su línea se mantiene hasta que sale de la ventana. Pulsa un país para cargar sus industrias y acciones.</p>
+    <details class="panel sec-panel"><summary><h2>Índices del mundo · performance de las últimas 15 sesiones</h2></summary><div class="sec-body">      <p class="muted cap">Variación porcentual de cada índice (en dólares) desde hace 15 sesiones. Se ven los 5 mejores de hoy y, en línea discontinua, hasta 3 que han salido del grupo hace poco; su línea se mantiene hasta que sale de la ventana. Pasa el cursor por el nombre para resaltar su línea y púlsalo para abrir el gráfico del índice en TradingView.</p>
       <div class="chartbox lchart" id="lworld"><p class="muted">Cargando…</p></div><div class="legend" id="lwleg"></div></div></details>
   </section>
 
@@ -635,7 +636,10 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     legend.innerHTML = shown.map((s, k) => {
       const f = val(s, n - 1) - base;
       const tag = !cur.has(s.name) ? `<span class="tag out">sale</span>` : (!start.has(s.name) ? `<span class="tag in">entra</span>` : "");
-      return `<button class="chip" type="button" data-s="${esc(s.name)}"${s.code ? ` data-code="${esc(s.code)}"` : ""} aria-pressed="${o.pressed(s.name)}"><span class="dot" style="background:${PALETTE[k % PALETTE.length]}"></span>${esc(s.name)}<span class="avg">${f >= 0 ? "+" : ""}${nf1.format(f)}%</span>${tag}</button>`;
+      const inner = `<span class="dot" style="background:${PALETTE[k % PALETTE.length]}"></span>${esc(s.name)}<span class="avg">${f >= 0 ? "+" : ""}${nf1.format(f)}%</span>${tag}`;
+      const url = o.href ? o.href(s) : null;
+      return url ? `<a class="chip" href="${esc(url)}" target="_blank" rel="noopener" data-s="${esc(s.name)}" title="Abrir el gráfico de ${esc(s.name)} en TradingView">${inner}</a>`
+                 : `<button class="chip" type="button" data-s="${esc(s.name)}" aria-pressed="${o.pressed(s.name)}">${inner}</button>`;
     }).join("");
   }
   function openLeaders(){ $("lead-sec").open = true; $("h-rs").scrollIntoView({behavior:"smooth", block:"start"}); }
@@ -652,8 +656,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   function renderWorldChart(){
     const w = state.world;
     if (!w || !w.rows || !w.rows.length || !w.dates30) { $("lworld").innerHTML = `<p class="muted" style="padding:20px">Sin datos de índices del mundo (ejecuta el escáner para generarlos).</p>`; $("lwleg").innerHTML = ""; return; }
-    lineRank($("lworld"), $("lwleg"), w.dates30, w.rows.filter(r => r.px30).map(r => ({name: `${r.flag} ${r.name}`.trim(), code: r.code, vals: r.px30})), 5,
-      {mode:"pct", W:1100, yLabel:"Performance del índice en USD (%)", pressed: () => false});
+    lineRank($("lworld"), $("lwleg"), w.dates30, w.rows.filter(r => r.px30).map(r => ({name: `${r.flag} ${r.name}`.trim(), tv: r.tv, vals: r.px30})), 5,
+      {mode:"pct", W:1100, yLabel:"Performance del índice en USD (%)", pressed: () => false,
+       href: s => s.tv ? "https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(s.tv) : null});
   }
 
   function renderHead(){
@@ -935,7 +940,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   }
   function worldRows(){
     const w = state.world;
-    const all = w.rows.map((r, i) => ({...r, rank: i + 1, region: REGION[r.code] || "", ratings: r.rating, rating: r.rating[r.rating.length - 1],
+    const all = w.rows.map((r, i) => ({...r, rank: i + 1, region: REGION[r.country || r.code] || "", ratings: r.rating, rating: r.rating[r.rating.length - 1],
       q2: r.ago != null && r.ago <= 1 ? 1 : 0, q5: r.ago != null && r.ago <= 4 ? 1 : 0, q10: r.ago != null ? 1 : 0,
       leadS: r.lead ?? 99, macdS: macdKey(r), hl: countHL(r.hr, r.hp), rt: r.rating[r.rating.length - 1], pb: pbScore({...r, rt: r.rating[r.rating.length - 1]}, true), label: `${r.flag} ${r.name}`}));
     const k = state.wSortKey, dir = state.wSortDir;
@@ -965,7 +970,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     }).join("");
     body.innerHTML = worldRows().map(r => `<tr>
       <td class="num muted">${r.rank}</td>
-      <td><button type="button" class="indbtn" data-code="${esc(r.code)}" title="Cargar las industrias y acciones de ${esc(r.name)}">${esc(r.flag)} ${esc(r.name)}</button><span class="ex">${esc(r.index)}${r.usd ? "" : " · moneda local"}</span></td>
+      <td><button type="button" class="indbtn" data-code="${esc(r.country || r.code)}" title="Cargar las industrias y acciones de ${esc(r.name)}">${esc(r.flag)} ${esc(r.name)}</button><span class="ex">${esc(r.index)}${r.usd ? "" : " · moneda local"}</span></td>
       <td class="sec">${esc(r.region)}</td>
       <td class="num">${chkCell(r.ago, 1)}</td><td class="num">${chkCell(r.ago, 4)}</td><td class="num">${chkCell(r.ago, 9)}</td>
       <td class="num"><span class="rk">${r.rating}</span></td>
@@ -1111,10 +1116,6 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("lileg").addEventListener("click", e => {
       const b = e.target.closest(".chip"); if (!b) return;
       state.industry = state.industry === b.dataset.s ? "" : b.dataset.s; renderBody(); if (state.industry) openLeaders();
-    });
-    $("lwleg").addEventListener("click", e => {
-      const b = e.target.closest(".chip"); if (!b || !b.dataset.code) return;
-      loadCountry(b.dataset.code); document.querySelector(".stats").scrollIntoView({behavior:"smooth", block:"start"});
     });
     [["lsleg", "lsectors"], ["lileg", "linds"], ["lwleg", "lworld"]].forEach(([lg, bx]) => {
       $(lg).addEventListener("mouseover", e => { const b = e.target.closest(".chip"); dimLines($(bx), b ? b.dataset.s : null); });
