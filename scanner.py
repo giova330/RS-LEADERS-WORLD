@@ -714,6 +714,37 @@ def download_monthly(symbols, chunk=100):
     return out
 
 
+def register_stock(registry, i, v):
+    """Datos de una acción que comparten los scans (se guardan una sola vez por ticker)."""
+    if i["t"] not in registry:
+        registry[i["t"]] = {"n": i["name"], "s": i["sector"], "i": i["industry"], "rt": v["rt"], "r": v["rts"],
+                            "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "p15": v["p15"], "sp": v["sp"],
+                            "ls": 1 if v["ago"] is not None else 0,
+                            "dp": round(v["dp"], 1) if v.get("dp") is not None else None}
+
+
+def rs_lead_scan(stk, info, registry, n=5):
+    """Acciones que en las últimas n sesiones marcaron un nuevo máximo de RS en un día SIN nuevo máximo de precio.
+
+    e = 0 pendiente (el precio sigue sin marcar máximo desde entonces); e = 1 el precio ya confirmó con un máximo.
+    d = hace cuántas sesiones fue ese máximo de RS (0 = hoy); pa = hace cuántas sesiones el precio marcó máximo (si lo hizo).
+    """
+    rows = []
+    for ysym, v in stk.items():
+        hr, hp = v["hr"][-n:], v["hp"][-n:]
+        d = next((k for k in range(n - 1, -1, -1) if hr[k] == "1" and hp[k] != "1"), None)
+        if d is None:
+            continue
+        after = [k for k in range(d + 1, n) if hp[k] == "1"]
+        i = info[ysym]
+        rows.append((v["rt"] or 0, {"t": i["t"], "d": n - 1 - d, "e": 1 if after else 0,
+                                   "pa": (n - 1 - after[0]) if after else None}))
+        register_stock(registry, i, v)
+    rows = [r for _, r in sorted(rows, key=lambda x: (x[1]["e"], x[1]["d"], -x[0]))]
+    return {"window": n, "evaluated": len(stk), "count": len(rows),
+            "pending": sum(1 for r in rows if r["e"] == 0), "rows": rows}
+
+
 def tf_scan(series_map, stk, info, fmt, last=None, registry=None):
     """Acciones con el histograma del MACD (12, 26, 9) por debajo de 0 en el marco temporal de las series dadas
     (mensual, semanal o diario; la última vela es la del periodo en curso).
@@ -736,10 +767,8 @@ def tf_scan(series_map, stk, info, fmt, last=None, registry=None):
                 break
         v, i = stk[ysym], info[ysym]
         rows.append((v["rt"] or 0, {"t": i["t"], "h": round(h / float(c.iloc[-1]) * 100, 2), "m": min(streak, 60)}))
-        if registry is not None and i["t"] not in registry:
-            registry[i["t"]] = {"n": i["name"], "s": i["sector"], "i": i["industry"], "rt": v["rt"], "r": v["rts"],
-                                "hr": v["hr"], "hp": v["hp"], "pw": v["pw"], "p15": v["p15"], "sp": v["sp"],
-                                "ls": 1 if v["ago"] is not None else 0}
+        if registry is not None:
+            register_stock(registry, i, v)
     rows = [r for _, r in sorted(rows, key=lambda x: -x[0])]
     if last is None:
         lst = max((c.index[-1] for c in series_map.values()), default=None)
@@ -982,6 +1011,8 @@ def run_country(code, cfg, usd, now_utc):
     weekly = tf_scan(wk, stk, uni, "%Y-%m-%d", last_day, macd_reg)
     daily = tf_scan(dy, stk, uni, "%Y-%m-%d", last_day, macd_reg)
     log(f"  MACD semanal < 0: {weekly['negative']} de {weekly['evaluated']} · diario < 0: {daily['negative']} de {daily['evaluated']}")
+    rs_lead = rs_lead_scan(stk, uni, macd_reg)
+    log(f"  RS alto antes que precio (5 sesiones): {rs_lead['count']} ({rs_lead['pending']} pendientes)")
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
     ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
 
@@ -998,7 +1029,7 @@ def run_country(code, cfg, usd, now_utc):
     log(f"  -> {len(rows)} acciones califican · {len(industries)} industrias · último día {dates[-1]}")
     return {"meta": meta, "rows": rows, "history": history,
             "sector_hist": {"dates": dates, "sectors": sector_history(stk, uni)},
-            "monthly_macd": monthly, "weekly_macd": weekly, "daily_macd": daily, "macd_stocks": macd_reg,
+            "monthly_macd": monthly, "weekly_macd": weekly, "daily_macd": daily, "macd_stocks": macd_reg, "rs_lead": rs_lead,
             "sector_rs": {"dates": [d.strftime("%Y-%m-%d") for d in bench.index[-RSL_N:]], "sectors": group_rs_lines(closes, uni, bench)},
             "industry_dates": ind_dates, "industries": industries}
 
