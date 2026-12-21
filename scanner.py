@@ -938,22 +938,14 @@ def clean(v, nd=4):
     return v
 
 
-def run_country(code, cfg, usd, now_utc):
-    defaults, floor = thresholds(cfg, usd)
-    log(f"\n== {cfg['flag']} {cfg['name']} ({code}) · benchmark {cfg['bench']} ==")
-    uni, raw_n = build_universe(code, cfg, usd, floor)
-    log(f"  universo TradingView: {raw_n} · tras prefiltro: {len(uni)}")
-    if not uni:
-        return None
-    bench = get_benchmark(cfg, now_utc)
-    if bench is None or len(bench) < LOOKBACK + WINDOW:
-        log("  ! benchmark sin datos suficientes")
-        return None
-    prices = download(list(uni))
-    log(f"  series válidas: {len(prices)}")
-
+def core_pass(prices, bench, uni, usd, floor):
+    """Primera pasada sobre todas las acciones con los datos hasta la última sesión de `bench`:
+    métricas de cada acción, filas de la lista de líderes y acciones líquidas."""
+    last = bench.index[-1]
     rows, sector_days, closes, stk = [], [dict() for _ in range(HISTORY)], {}, {}
     for ysym, df in prices.items():
+        if df.index[-1] > last:
+            df = df.loc[:last]
         try:
             m = analyze(df, bench)
         except Exception as e:  # noqa: BLE001
@@ -981,14 +973,19 @@ def run_country(code, cfg, usd, now_utc):
                          "above": clean(m["above"], 2), "lead": m["lead"], "dp": clean(m["dp"], 1),
                          "vr": m["vr"], "d21": m["d21"], "d50": m["d50"]})
     rows.sort(key=lambda r: (r["ago"], -(r["above"] or 0)))
+    return rows, closes, stk, sector_days
 
+
+def finish_tables(rows, closes, stk, bench, uni, h4, cut_h4=False):
+    """Ratings, señal MACD 4h, datos de cada fila de líderes y tabla de industrias."""
     qual = {}
     for r in rows:
         qual[r["industry"]] = qual.get(r["industry"], 0) + 1
     add_ratings(stk)
-    h4 = download_intraday(list(closes), cfg["tz"], bench.index[-1])
-    log(f"  barras de 4 h disponibles: {len(h4)}")
     sess = bench.index
+    last = bench.index[-1]
+    if cut_h4:      # snapshot de un día pasado: solo barras de 4 h hasta ese día
+        h4 = {y: s[s.index.get_level_values(0) <= last] for y, s in h4.items()}
     for ysym, v in stk.items():
         v["mn"], v["md"], v["mr"] = macd4h_signal(h4.get(ysym), sess, v["hr"][-WINDOW:])
     by_t = {uni[y]["t"]: v for y, v in stk.items()}
@@ -998,6 +995,63 @@ def run_country(code, cfg, usd, now_utc):
             r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], pw=v["pw"], p15=v["p15"])
         else:
             r.update(mn=None, md=None, mr=None)
+    industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
+    return rows, industries
+
+
+def write_snapshots(code, usd, floor, prices, bench, uni, h4, rows, industries, out_dir, history=True, keep=10):
+    """Guarda las tablas de líderes e industrias de cada una de las últimas `keep` sesiones en data/hist/<pais>/<fecha>.json.
+
+    La de hoy sale de la ejecución actual. Las de días anteriores que no existan todavía se recalculan con los datos
+    hasta ese día (solo la primera vez); las que ya existen no se tocan. Los archivos de fechas fuera de la ventana se borran.
+    """
+    folder = os.path.join(out_dir, "hist", code)
+    os.makedirs(folder, exist_ok=True)
+    n = len(bench)
+    dates = [bench.index[n - 1 - c].strftime("%Y-%m-%d") for c in range(keep) if n - 1 - c >= 0]
+    have = []
+    for cut, D in enumerate(dates):
+        path = os.path.join(folder, f"{D}.json")
+        if cut == 0:
+            r_k, i_k = rows, industries
+        elif os.path.exists(path):
+            have.append(D)
+            continue
+        elif not history:
+            continue
+        else:
+            bk = bench.iloc[:n - cut]
+            log(f"  recalculando la sesión {D} ({cut} atrás)")
+            r_k, c_k, s_k, _ = core_pass(prices, bk, uni, usd, floor)
+            r_k, i_k = finish_tables(r_k, c_k, s_k, bk, uni, h4, cut_h4=True)
+        idates = [d.strftime("%Y-%m-%d") for d in bench.index[max(0, n - cut - HISTORY):n - cut]]
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"date": D, "rows": r_k, "industries": i_k, "industry_dates": idates}, f, ensure_ascii=False, separators=(",", ":"))
+        have.append(D)
+    for fn in os.listdir(folder):                      # fuera de la ventana de 10 sesiones
+        if fn.endswith(".json") and fn[:-5] not in dates:
+            os.remove(os.path.join(folder, fn))
+    return sorted(have)
+
+
+def run_country(code, cfg, usd, now_utc, out_dir="data", history=True):
+    defaults, floor = thresholds(cfg, usd)
+    log(f"\n== {cfg['flag']} {cfg['name']} ({code}) · benchmark {cfg['bench']} ==")
+    uni, raw_n = build_universe(code, cfg, usd, floor)
+    log(f"  universo TradingView: {raw_n} · tras prefiltro: {len(uni)}")
+    if not uni:
+        return None
+    bench = get_benchmark(cfg, now_utc)
+    if bench is None or len(bench) < LOOKBACK + WINDOW:
+        log("  ! benchmark sin datos suficientes")
+        return None
+    prices = download(list(uni))
+    log(f"  series válidas: {len(prices)}")
+
+    rows, closes, stk, sector_days = core_pass(prices, bench, uni, usd, floor)
+    h4 = download_intraday(list(closes), cfg["tz"], bench.index[-1])
+    log(f"  barras de 4 h disponibles: {len(h4)}")
+    rows, industries = finish_tables(rows, closes, stk, bench, uni, h4)
     mon = download_monthly(list(stk))
     log(f"  series mensuales: {len(mon)}")
     macd_reg = {}
@@ -1013,12 +1067,13 @@ def run_country(code, cfg, usd, now_utc):
     log(f"  MACD semanal < 0: {weekly['negative']} de {weekly['evaluated']} · diario < 0: {daily['negative']} de {daily['evaluated']}")
     rs_lead = rs_lead_scan(stk, uni, macd_reg)
     log(f"  RS alto antes que precio (5 sesiones): {rs_lead['count']} ({rs_lead['pending']} pendientes)")
-    industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
     ind_dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
+    snap_dates = write_snapshots(code, usd, floor, prices, bench, uni, h4, rows, industries, out_dir, history)
+    log(f"  sesiones guardadas para el selector de día: {len(snap_dates)}")
 
     dates = [d.strftime("%Y-%m-%d") for d in bench.index[-HISTORY:]]
-    history = [{"date": d, "total": sum(sd.values()), "sectors": sd}
-               for d, sd in zip(dates, sector_days)]
+    history_days = [{"date": d, "total": sum(sd.values()), "sectors": sd}
+                    for d, sd in zip(dates, sector_days)]
     meta = {
         "code": code, "name": cfg["name"], "benchmark": cfg["bench"], "benchmark_name": cfg["bench_name"],
         "currency": cfg["cur"], "usd_per_unit": usd, "last_date": dates[-1],
@@ -1027,7 +1082,7 @@ def run_country(code, cfg, usd, now_utc):
         "defaults": defaults, "floor": floor, "industry_count": len(industries),
     }
     log(f"  -> {len(rows)} acciones califican · {len(industries)} industrias · último día {dates[-1]}")
-    return {"meta": meta, "rows": rows, "history": history,
+    return {"meta": meta, "rows": rows, "history": history_days, "snap_dates": snap_dates,
             "sector_hist": {"dates": dates, "sectors": sector_history(stk, uni)},
             "monthly_macd": monthly, "weekly_macd": weekly, "daily_macd": daily, "macd_stocks": macd_reg, "rs_lead": rs_lead,
             "sector_rs": {"dates": [d.strftime("%Y-%m-%d") for d in bench.index[-RSL_N:]], "sectors": group_rs_lines(closes, uni, bench)},
@@ -1040,6 +1095,7 @@ def main():
     ap.add_argument("--out", default="data")
     ap.add_argument("--no-live-fx", action="store_true")
     ap.add_argument("--no-world", action="store_true", help="no calcular los índices del mundo vs VTI")
+    ap.add_argument("--no-history", action="store_true", help="no recalcular las sesiones anteriores para el selector de día")
     args = ap.parse_args()
 
     codes = [c.strip().lower() for c in args.countries.split(",") if c.strip()] or list(COUNTRIES)
@@ -1064,7 +1120,7 @@ def main():
         cfg = COUNTRIES[code]
         usd = live.get(cfg["cur"], cfg["usd"])
         try:
-            res = run_country(code, cfg, usd, now_utc)
+            res = run_country(code, cfg, usd, now_utc, args.out, not args.no_history)
         except Exception as e:  # noqa: BLE001
             log(f"  ! {code} falló: {e}")
             continue
