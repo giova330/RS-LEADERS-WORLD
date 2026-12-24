@@ -1,152 +1,152 @@
 {
  "es": {
   "name": "España",
-  "last_date": "2026-12-21",
-  "qualifying": 4,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 3,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "us": {
   "name": "Estados Unidos",
-  "last_date": "2026-12-21",
-  "qualifying": 136,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 106,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "de": {
   "name": "Alemania",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-23",
   "qualifying": 11,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "it": {
   "name": "Italia",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-23",
   "qualifying": 14,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "fr": {
   "name": "Francia",
-  "last_date": "2026-12-21",
-  "qualifying": 8,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 5,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "ca": {
   "name": "Canadá",
-  "last_date": "2026-12-22",
+  "last_date": "2026-12-23",
   "qualifying": 22,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "mx": {
   "name": "México",
-  "last_date": "2026-12-22",
-  "qualifying": 1,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 2,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "br": {
   "name": "Brasil",
-  "last_date": "2026-12-21",
-  "qualifying": 9,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 8,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "uk": {
   "name": "Reino Unido",
-  "last_date": "2026-12-21",
-  "qualifying": 22,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 19,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "nl": {
   "name": "Países Bajos",
-  "last_date": "2026-12-21",
-  "qualifying": 5,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 4,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "be": {
   "name": "Bélgica",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-23",
   "qualifying": 1,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "pt": {
   "name": "Portugal",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-22",
   "qualifying": 0,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "ch": {
   "name": "Suiza",
-  "last_date": "2026-12-21",
-  "qualifying": 4,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 2,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "se": {
   "name": "Suecia",
-  "last_date": "2026-12-21",
-  "qualifying": 16,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 17,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "dk": {
   "name": "Dinamarca",
-  "last_date": "2026-12-22",
+  "last_date": "2026-12-23",
   "qualifying": 4,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "no": {
   "name": "Noruega",
-  "last_date": "2026-12-21",
-  "qualifying": 5,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-22",
+  "qualifying": 6,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "fi": {
   "name": "Finlandia",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-22",
   "qualifying": 2,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "jp": {
   "name": "Japón",
-  "last_date": "2026-12-21",
-  "qualifying": 88,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 81,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "hk": {
   "name": "Hong Kong",
-  "last_date": "2026-12-21",
-  "qualifying": 34,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 36,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "cn": {
   "name": "China",
-  "last_date": "2026-12-21",
-  "qualifying": 156,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 168,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "kr": {
   "name": "Corea del Sur",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-23",
   "qualifying": 31,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "tw": {
   "name": "Taiwán",
-  "last_date": "2026-12-21",
-  "qualifying": 45,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 51,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "in": {
   "name": "India",
-  "last_date": "2026-12-21",
-  "qualifying": 80,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 82,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "au": {
   "name": "Australia",
-  "last_date": "2026-12-21",
-  "qualifying": 13,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "last_date": "2026-12-23",
+  "qualifying": 12,
+  "generated_at": "2026-12-24T03:31:56Z"
  },
  "sg": {
   "name": "Singapur",
-  "last_date": "2026-12-21",
+  "last_date": "2026-12-23",
   "qualifying": 2,
-  "generated_at": "2026-12-23T03:27:11Z"
+  "generated_at": "2026-12-24T03:31:56Z"
  }
 }
