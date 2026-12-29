@@ -500,10 +500,11 @@ def analyze(df, bench):
     base = rs.iloc[-253] if len(rs) >= 253 else float("nan")
     sp = None
     if np.isfinite(base) and base:
-        sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]]
+        sp = [round(float(v), 1) for v in (rs / base * 100).iloc[-15:]]
     return {
         "scores": scores, "rs1": rs1, "hr": hr_s, "hp": hp_s, "lead": lead_signal(hr_s[-WINDOW:], hp_s[-WINDOW:]),
         "dp": float((close.iloc[-1] / close.iloc[-LOOKBACK:].max() - 1) * 100),
+        "bars": df[["High", "Low", "Close"]].iloc[-15:].to_numpy(dtype=float).tolist(),
         "pw": pw, "p15": p15, "sp": sp, "vr": vr, "d21": d21, "d50": d50,
         "score": score, "rs5": rs5, "rs20": rs20,
         "close": close, "price": float(close.iloc[-1]), "adr": adr, "vol10": vol10, "value_local": value_local,
@@ -513,12 +514,41 @@ def analyze(df, bench):
     }
 
 
+def key_level(bars, n, tol_pct, price):
+    """Nivel de precio en el que coinciden varias velas diarias mientras el MACD 4h está por debajo de 0.
+
+    bars: [[máximo, mínimo, cierre], ...] diarias (la última es hoy); n: nº de velas desde que el histograma 4h es negativo.
+    Agrupa máximos, mínimos y cierres que coinciden dentro de tol_pct; el nivel es el grupo con más velas distintas (mínimo 2).
+    Devuelve (nivel, nº de velas, tipos de puntos, distancia % al precio) o None.
+    """
+    b = bars[-n:] if n else bars
+    if len(b) < 2 or not price:
+        return None
+    pts = sorted((x, i, k) for i, bar in enumerate(b) for x, k in zip(bar, "HLC"))
+    best, i = None, 0
+    while i < len(pts):
+        j = i
+        while j + 1 < len(pts) and pts[j + 1][0] <= pts[i][0] * (1 + tol_pct / 100):
+            j += 1
+        cl = pts[i:j + 1]
+        nb = len({p[1] for p in cl})
+        if nb >= 2:
+            lvl = sorted(p[0] for p in cl)[len(cl) // 2]
+            cand = (nb, len(cl), -abs(lvl / price - 1), lvl, "".join(sorted({p[2] for p in cl}, key="HLC".index)))
+            best = cand if best is None or cand[:3] > best[:3] else best
+        i = j + 1
+    if best is None:
+        return None
+    nb, _, _, lvl, kinds = best
+    return round(lvl, 4), nb, kinds, round((lvl / price - 1) * 100, 1)
+
+
 def stk_entry(m, value_usd):
     return {"price": m["price"], "value_usd": value_usd, "score": m["score"], "scores": m["scores"],
             "rs1": m["rs1"], "rs5": m["rs5"], "rs20": m["rs20"], "ago": m["ago"],
             "hr": m["hr"], "hp": m["hp"], "pw": m["pw"], "p15": m["p15"], "sp": m["sp"],
             "lead": m["lead"], "dp": m["dp"], "mn": None, "md": None, "mr": None,
-            "hist": m["hist"], "vr": m["vr"],
+            "hist": m["hist"], "vr": m["vr"], "bars": m["bars"],
             "above": m["above"], "rs_ratio": m["rs_ratio"], "d21": m["d21"], "d50": m["d50"]}
 
 
@@ -628,6 +658,8 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
         q10 = sum(1 for a in agos if a <= WINDOW - 1)
         q5 = sum(1 for a in agos if a <= 4)
         q2 = sum(1 for a in agos if a <= 1)
+        q1 = sum(1 for a in agos if a <= 0)
+        q3 = sum(1 for a in agos if a <= 2)
         rsn = rs / base * 100
         sectors = [info[x]["sector"] for x in groups[ind]]
         hs = [stk[x]["hist"] for x in groups[ind] if stk and x in stk and stk[x].get("hist")]
@@ -639,7 +671,9 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
             "industry": ind,
             "sector": max(set(sectors), key=sectors.count),
             "n": len(groups[ind]),
+            "q1": q1,
             "q2": q2,
+            "q3": q3,
             "q5": q5,
             "q10": q10,
             "rating": [int(rating.loc[ind, o]) for o in range(HISTORY - 1, -1, -1)],
@@ -654,7 +688,7 @@ def industry_table(closes, info, bench, qual, stk=None, h4=None, sess=None):
             "dp": extra[ind]["dp"],
             "ago": extra[ind]["ago"], "above": extra[ind]["above"], "rs_ratio": extra[ind]["rs_ratio"],
             "d21": extra[ind]["d21"], "d50": extra[ind]["d50"], "rsl": extra[ind]["rsl"],
-            "spark": [round(float(v), 1) for v in rsn.iloc[-60:]],
+            "spark": [round(float(v), 1) for v in rsn.iloc[-15:]],
             "_d20": round(float(rs.iloc[-1] / rs.iloc[-21] - 1) * 100, 2),
             "m": members,
         })
@@ -837,7 +871,7 @@ def index_table(items, vti, h4=None):
         lines[it["code"]], scores[it["code"]] = rs, sc
         extra[it["code"]] = {
             "hr": hr, "hp": hp, "pw": pw, "p15": p15,
-            "sp": [round(float(v), 1) for v in (rs / base * 100).iloc[-60:].iloc[1::2]],
+            "sp": [round(float(v), 1) for v in (rs / base * 100).iloc[-15:]],
             "ago": (WINDOW - 1 - last_hr[-1]) if last_hr else None,
             "lead": lead_signal(hr10, hp10),
             "dp": round(float(px.iloc[-1] / px.iloc[-LOOKBACK:].max() - 1) * 100, 1),
@@ -993,6 +1027,12 @@ def finish_tables(rows, closes, stk, bench, uni, h4, cut_h4=False):
         v = by_t.get(r["t"])
         if v:
             r.update(mn=v["mn"], md=v["md"], mr=v["mr"], rt=v["rt"], rts=v["rts"], hr=v["hr"], hp=v["hp"], pw=v["pw"], p15=v["p15"])
+            if v["mn"] and v["mn"] > 0:
+                tol = min(max(0.1 * (r.get("adr") or 3.0), 0.3), 1.0)      # «casi iguales»: 0,3% a 1% según la volatilidad
+                n = 15 if v["md"] is None else min(v["md"] + 1, 15)
+                lv = key_level(v["bars"], n, tol, v["price"])
+                if lv:
+                    r.update(nv=lv[0], nn=lv[1], nk=lv[2], nd=lv[3])
         else:
             r.update(mn=None, md=None, mr=None)
     industries = industry_table(closes, uni, bench, qual, stk, h4, sess)
@@ -1004,26 +1044,39 @@ def write_snapshots(code, usd, floor, prices, bench, uni, h4, rows, industries, 
 
     La de hoy sale de la ejecución actual. Las de días anteriores que no existan todavía se recalculan con los datos
     hasta ese día (solo la primera vez); las que ya existen no se tocan. Los archivos de fechas fuera de la ventana se borran.
+    Cada industria lleva también p1 y p2: sus acciones en RS1 y RS2 la sesión anterior (para el aviso de «0 a más»).
     """
     folder = os.path.join(out_dir, "hist", code)
     os.makedirs(folder, exist_ok=True)
     n = len(bench)
     dates = [bench.index[n - 1 - c].strftime("%Y-%m-%d") for c in range(keep) if n - 1 - c >= 0]
-    have = []
-    for cut, D in enumerate(dates):
+    have, prev = [], None
+    for cut in range(len(dates) - 1, -1, -1):          # de la sesión más antigua a hoy
+        D = dates[cut]
         path = os.path.join(folder, f"{D}.json")
         if cut == 0:
             r_k, i_k = rows, industries
         elif os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    i_old = json.load(f).get("industries", [])
+                prev = {x["industry"]: (x.get("q1"), x.get("q2")) for x in i_old}
+            except Exception:  # noqa: BLE001
+                prev = None
             have.append(D)
             continue
         elif not history:
+            prev = None
             continue
         else:
             bk = bench.iloc[:n - cut]
             log(f"  recalculando la sesión {D} ({cut} atrás)")
             r_k, c_k, s_k, _ = core_pass(prices, bk, uni, usd, floor)
             r_k, i_k = finish_tables(r_k, c_k, s_k, bk, uni, h4, cut_h4=True)
+        for x in i_k:
+            p = (prev or {}).get(x["industry"])
+            x["p1"], x["p2"] = (p[0], p[1]) if p else (None, None)
+        prev = {x["industry"]: (x.get("q1"), x.get("q2")) for x in i_k}
         idates = [d.strftime("%Y-%m-%d") for d in bench.index[max(0, n - cut - HISTORY):n - cut]]
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"date": D, "rows": r_k, "industries": i_k, "industry_dates": idates}, f, ensure_ascii=False, separators=(",", ":"))

@@ -157,12 +157,15 @@ button.btn.sm{padding:5px 11px;font-size:13px}
 .dtbl th .ar{color:var(--accent)}
 .dtbl th{white-space:normal;line-height:1.2;vertical-align:bottom;padding:6px 5px}
 .rtbl{font-size:13px}
-.rtbl>thead>tr>th,.rtbl>tbody>tr>td{padding:7px 5px}
+.rtbl>thead>tr>th,.rtbl>tbody>tr>td{padding:7px 4px}
 .rtbl>thead>tr>th{white-space:normal;line-height:1.2;vertical-align:bottom;font-size:12px}
 .rtbl>tbody>tr.detail>td{padding:0}
-.rtbl>tbody>tr>td:nth-child(2){white-space:normal;min-width:120px;max-width:200px}
-.rtbl td.sec{max-width:100px}
+.rtbl>tbody>tr>td:nth-child(2){white-space:normal;min-width:100px;max-width:160px}
+.rtbl td.sec{max-width:76px}
 .lead,.macd{padding:1px 7px;font-size:12px}
+.newrs{display:inline-block;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:rgba(90,169,255,.16);border:1px solid #5aa9ff;color:#8cc4ff}
+.lvl{white-space:nowrap;font-weight:600;line-height:1.25}
+.lvl2{font-weight:400;font-size:12px}
 .dayctl{display:flex;flex-direction:column;gap:3px;min-width:150px}
 .dayctl label{font-size:12.5px;color:var(--muted)}
 .day-note{font-size:13px;color:var(--warn);margin:0 0 8px}
@@ -249,7 +252,8 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     </div>
     <div class="ind-tools" style="margin-top:0"><label class="chk" title="Industrias cuya RS hizo un nuevo máximo sin que su precio haya hecho nuevo máximo todavía"><input type="checkbox" id="i-lead"> Solo industrias con RS antes que precio</label>
       <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0 después de haber hecho máximos de RS en sesiones previas"><input type="checkbox" id="i-macd"> Solo con MACD 4h ▼ tras RS alto</label>
-      <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0, con o sin máximo de RS previo"><input type="checkbox" id="i-neg"> Solo MACD 4h &lt; 0</label></div>
+      <label class="chk" title="Industrias cuyo histograma MACD en 4 horas está por debajo de 0, con o sin máximo de RS previo"><input type="checkbox" id="i-neg"> Solo MACD 4h &lt; 0</label>
+      <label class="chk" title="Muestra solo las industrias con acciones en «En lista RS5» y las ordena por el porcentaje que representan las de «En lista RS2» sobre las de «En lista RS5» (5 de 5 = 100%, primeras)"><input type="checkbox" id="i-r25"> Ordenar por RS2 sobre RS5</label></div>
     <p class="dots-legend muted"><span class="ldot" style="background:#9fd8ff"></span>Nuevo máximo de RS de la industria (250 sesiones)<span class="ldot dark"></span>Nuevo máximo de precio de la industria (250 sesiones)<span class="ldot both"></span>Ambos a la vez<span class="macd" style="margin-left:22px">MACD 4h ▼</span>&nbsp;histograma 4 h &lt; 0 tras un máximo de RS<span class="macd neg" style="margin-left:16px">MACD 4h &lt; 0</span>&nbsp;histograma 4 h &lt; 0 sin máximo de RS previo</p>
     <div class="tablewrap ind-wrap">
       <table id="itbl" class="rtbl"><thead><tr id="ithead"></tr></thead><tbody id="itbody"></tbody></table>
@@ -450,10 +454,11 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       L(p.c.macd, "Histograma MACD 4h por debajo de 0"),
       noVol ? null : L(p.c.vol, `Volumen seco: últimas 5 sesiones al ${r.vr == null ? "—" : nf0.format(r.vr * 100) + "%"} de la media de 50 (máx. ${nf0.format(PB.maxVol * 100)}%)`),
       L(p.c.ma, `Cerca de una media: ${r.d21 == null ? "MA21 —" : "MA21 " + (r.d21 > 0 ? "+" : "") + nf1.format(r.d21) + "%"} · ${r.d50 == null ? "MA50 —" : "MA50 " + (r.d50 > 0 ? "+" : "") + nf1.format(r.d50) + "%"} (±${PB.maNear}%)`)].filter(Boolean).join("\n");
-    return `<span class="pb${p.score >= p.total - 2 ? " hi" : ""}" title="${esc(tip)}">Retroceso ${p.score}/${p.total}</span>`;
+    return `<span class="pb${p.score >= p.total - 2 ? " hi" : ""}" title="${esc("Retroceso tras ruptura: " + p.score + " de " + p.total + " condiciones.\n" + tip)}">${p.score}/${p.total}</span>`;
   };
   const HLTIP = "Evolución del rating en las últimas 20 sesiones. Punto azul claro: nuevo máximo de RS. Punto azul oscuro: nuevo máximo de precio. Punto doble: ambos a la vez. Pulsa el título para ordenar por el número de nuevos máximos en esas 20 sesiones (cada máximo de RS y cada máximo de precio suman 1; un día con ambos suma 2).";
   const PWTIP = "Rendimiento de la última semana: porcentaje de subida o bajada del precio en las últimas 5 sesiones.";
+  const LVLTIP = "Nivel de precio en el que coinciden 2 o más velas diarias (máximos, mínimos o cierres casi iguales) mientras el histograma del MACD 4h está por debajo de 0. ▲ nivel por encima del precio (posible resistencia), ▼ por debajo (posible soporte). Tolerancia de «casi iguales»: del 0,3% al 1% del precio según la volatilidad (ADR). Se ordena por el número de velas que coinciden.";
   const P15TIP = "Rendimiento de las últimas 15 sesiones: porcentaje de subida o bajada del precio en ese periodo.";
   const COLS = [
     {k:"t",        label:"Ticker",              type:"str"},
@@ -470,7 +475,8 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"pw",       label:"Perf. última semana", type:"num", r:1, tip:PWTIP},
     {k:"p15",       label:"Perf. 15 sesiones", type:"num", r:1, tip:P15TIP},
     {k:"lead",     label:"RS antes que precio", type:"num", r:1},
-    {k:"macd",     label:"MACD 4h",             type:"num", r:1}
+    {k:"macd",     label:"MACD 4h",             type:"num", r:1},
+    {k:"nn",       label:"Nivel relevante",     type:"num", r:1, tip:LVLTIP}
   ];
 
   const $ = id => document.getElementById(id);
@@ -478,7 +484,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   const nf0 = new Intl.NumberFormat("es-ES", {maximumFractionDigits:0});
   const nf2 = new Intl.NumberFormat("es-ES", {minimumFractionDigits:2, maximumFractionDigits:2});
 
-  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", dDay:null, scans:null, scanSets:null, rsl:null, day:null, snap:null, snapCache:{}, world:null, wSortKey:"rating", wSortDir:-1, leadOnly:false, macdOnly:false, negOnly:false, pbOnly:false, iLead:false, iMacd:false, iNeg:false, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
+  const state = {code:null, data:null, sortKey:"ago", sortDir:1, sector:"", industry:"", dDay:null, scans:null, scanSets:null, rsl:null, day:null, snap:null, snapCache:{}, world:null, wSortKey:"rating", wSortDir:-1, leadOnly:false, macdOnly:false, negOnly:false, pbOnly:false, iLead:false, iMacd:false, iNeg:false, iR25:false, iPrev:null, mSort:null, q:"", iq:"", isec:"", iSortKey:"rating", iSortDir:-1, open:new Set(), f:{price:0, value:0, vol:0, adr:0}};
 
   // ---------- formato ----------
   function fmtBig(v){
@@ -537,7 +543,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       renderMissing(c);
       return;
     }
-    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set(); state.mSort = null; state.dDay = null; state.day = null; state.snap = null; state.snapCache = {}; state.scans = {m: scanDefault(), w: scanDefault(), d: scanDefault()}; state.rsl = rslDefault(); $("r-q").value = ""; $("r-pend").checked = false; SCANS.forEach(sc => { $(sc.p + "-q").value = ""; $(sc.p + "-ls").checked = false; $(sc.p + "-multi").checked = false; }); state.leadOnly = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.pbOnly = false; $("f-pb").checked = false; state.iLead = false; $("f-lead").checked = false; $("i-lead").checked = false; state.iMacd = false; $("i-macd").checked = false; state.iNeg = false; $("i-neg").checked = false;
+    state.sector = ""; state.q = ""; $("f-q").value = ""; state.industry = ""; state.iq = ""; state.isec = ""; $("i-q").value = ""; state.open = new Set(); state.mSort = null; state.dDay = null; state.day = null; state.snap = null; state.snapCache = {}; state.scans = {m: scanDefault(), w: scanDefault(), d: scanDefault()}; state.rsl = rslDefault(); $("r-q").value = ""; $("r-pend").checked = false; SCANS.forEach(sc => { $(sc.p + "-q").value = ""; $(sc.p + "-ls").checked = false; $(sc.p + "-multi").checked = false; }); state.leadOnly = false; state.macdOnly = false; $("f-macd").checked = false; state.negOnly = false; $("f-neg").checked = false; state.pbOnly = false; $("f-pb").checked = false; state.iLead = false; $("f-lead").checked = false; $("i-lead").checked = false; state.iMacd = false; $("i-macd").checked = false; state.iNeg = false; $("i-neg").checked = false; state.iR25 = false; $("i-r25").checked = false; state.iPrev = null;
     resetFilters();
     renderAll();
   }
@@ -732,6 +738,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="r">${perfCell(r.p15)}</td>
         <td class="r">${leadCell(r.lead, r.dp, "la acción")}</td>
         <td class="r">${macdCell(r.mn, r.md, r.mr, "la acción")}</td>
+        <td class="r">${lvlCell(r)}</td>
       </tr>`;
     }).join("");
   }
@@ -743,13 +750,14 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <p><strong>RS</strong> = cierre diario de la acción ÷ cierre diario de ${esc(m.benchmark_name)} (${esc(m.benchmark)}).</p>
       <p>Una acción califica cuando su RS es estrictamente mayor que el valor más alto de RS de las ${m.lookback} sesiones de mercado anteriores. La sesión actual se excluye de esa comparación. Aparece en la lista si tuvo al menos una ruptura en las últimas ${m.window} sesiones completadas. Esto identifica líderes de fuerza relativa a vigilar; no es una señal de entrada.</p>
       ${(m.code === "us" || m.code === "jp") ? `<p>Filtros por defecto de este país: precio superior a ${loc(d.price)}; volumen medio en dólares (30 días) superior a ${fmtUsd(d.value_usd)} equivalentes; volumen medio de ${fmtBig(d.vol10)} acciones en 10 días; ADR% de ${m.adr_period} periodos superior a ${d.adr}%. Puedes rebajarlos en los campos de filtro hasta ${loc(f.price)}, ${fmtUsd(f.value_usd)}, ${fmtBig(f.vol10)} acciones y ${f.adr}% de ADR; por debajo de eso el escáner ya no guarda la acción. El volumen en dólares se calcula como la media simple de 30 días del cierre multiplicada por la media de 30 días del volumen, convertida con 1 ${esc(m.currency)} ≈ ${m.usd_per_unit.toPrecision(3)} USD.</p>` : `<p>Sin filtros por defecto en este país: precio mínimo, volumen medio, acciones medias (10 días) y ADR mínimo empiezan en 0. El escáner solo guarda acciones por encima de ${loc(f.price)}, ${fmtUsd(f.value_usd)} de volumen medio en dólares, ${fmtBig(f.vol10)} acciones medias y ${f.adr}% de ADR; puedes subir los mínimos en los campos de filtro.</p>`}
-      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 20 s» muestra el rating de las últimas 20 sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. Al pulsar el título de la columna se ordena por el número de nuevos máximos en esas 20 sesiones (cada máximo de RS y cada máximo de precio suman 1, así que un día con ambos suma 2). «Perf. última semana» es el cambio porcentual del precio en las últimas 5 sesiones, y «Tendencia 60 s» es su línea RS en 60 sesiones. «En lista RS2», «En lista RS5» y «En lista RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en las últimas 2, 5 y 10 sesiones; cada una incluye siempre a la anterior. Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS, con las mismas columnas que la tabla de industrias: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «En lista RS2/RS5/RS10» muestra ✓ si esa acción hizo un nuevo máximo de RS en las últimas 2, 5 o 10 sesiones (pasa el ratón por la ✓ para ver hace cuántas); los gráficos de rating y precio de 10 sesiones y la tendencia de 60 sesiones se leen igual que en la industria; «1 d», «5 d» y «20 d» son el cambio de la línea RS de la acción.</p>
+      <p><strong>Industrias.</strong> Cada industria es un índice igual ponderado con todas las acciones líquidas del país (las que superan los umbrales mínimos de precio y volumen, sin exigir ADR ni ruptura de RS) y con al menos 3 componentes. Su línea RS es ese índice ÷ ${esc(m.benchmark_name)}. El <em>rating</em> (1-99) es el percentil del cambio de la línea RS ponderado como en IBD: 40% a 3 meses, 20% a 6, 20% a 9 y 20% a 12 meses. El gráfico «Rating · 20 s» muestra el rating de las últimas 20 sesiones; un punto azul claro marca un nuevo máximo de la línea RS de la industria (frente a las ${m.lookback} sesiones previas), uno azul oscuro un nuevo máximo de precio de su índice, y un punto doble indica ambos a la vez. Al pulsar el título de la columna se ordena por el número de nuevos máximos en esas 20 sesiones (cada máximo de RS y cada máximo de precio suman 1, así que un día con ambos suma 2). «Perf. última semana» es el cambio porcentual del precio en las últimas 5 sesiones, y «Tendencia 15 s» es su línea RS en las últimas 15 sesiones. «En lista RS1», «RS2», «RS3», «RS5» y «RS10» cuentan las acciones de esa industria (entre las que forman su índice) que han hecho un nuevo máximo de RS de 250 sesiones en la última sesión y en las últimas 2, 3, 5 y 10 sesiones; cada una incluye siempre a la anterior. «Aviso RS1/RS2» se activa cuando RS1 o RS2 han pasado de 0 a más de 0 respecto a la sesión anterior. La casilla «Ordenar por RS2 sobre RS5» ordena las industrias por el porcentaje que representan las acciones en RS2 sobre las de RS5 (5 de 5 = 100%). Pueden ser más que las de la lista de líderes si alguna acción no cumple el filtro de ADR. Al pulsar una industria se despliegan sus acciones ordenadas por RS, con las mismas columnas que la tabla de industrias: el rating (1-99) de cada acción es su percentil entre todas las acciones líquidas del país con el mismo cálculo ponderado (40/20/20/20) de su línea RS frente a ${esc(m.benchmark_name)}; «En lista RS2/RS5/RS10» muestra ✓ si esa acción hizo un nuevo máximo de RS en las últimas 2, 5 o 10 sesiones (pasa el ratón por la ✓ para ver hace cuántas); los gráficos de rating y precio de 10 sesiones y la tendencia de 60 sesiones se leen igual que en la industria; «1 d», «5 d» y «20 d» son el cambio de la línea RS de la acción.</p>
       <p><strong>Composición de la lista RS.</strong> Los dos gráficos de anillo reparten las acciones que están en la lista RS (nuevo máximo de RS de ${m.lookback} sesiones en las últimas ${m.window} sesiones) entre sectores e industrias, para la sesión elegida (por defecto la última). El número del centro es la cantidad de sectores o industrias con al menos una acción en la lista. Al pasar el ratón por una porción se ve también el porcentaje de acciones líquidas del sector o industria que están en la lista (mínimo 3 acciones por grupo).</p>
       <p><strong>Índices del mundo.</strong> Para cada país se usa su índice de referencia (el mismo benchmark de ese país), convertido a dólares con el tipo de cambio diario de Yahoo Finance, y se divide entre VTI para obtener su línea RS. El rating 1-99 compara los índices entre sí; el resto de columnas se calculan igual que en las industrias, tomando como calendario las sesiones de VTI.</p>
-      <p><strong>Retroceso tras ruptura.</strong> Combina tres columnas: la ruptura de RS fue fuerte («Sobre máx. previo» de +2% o más), no es de hoy («Sesiones atrás» de 3 o más) y la RS ya ha cedido un poco («RS vs máx. 250s» entre el 93% y el 98,5%). Cuando se cumplen las tres aparece la etiqueta «Retroceso N/8», donde N cuenta además cinco condiciones de calidad: rating hoy de 80 o más, precio entre un 2% y un 15% por debajo de su máximo de 250 sesiones (retroceso sano, no extendido ni roto), MACD 4h por debajo de 0 (pausa de corto plazo), volumen seco (las últimas 5 sesiones un 20% o más por debajo de la media de 50, señal de que los vendedores no insisten) y precio a menos de un 3% de la media de 21 sesiones (exponencial) o de la de 50 (zona de soporte habitual). Con 6 o más la etiqueta se resalta. Los umbrales están en la constante <code>PB</code> del archivo index.html.</p>
+      <p><strong>Retroceso tras ruptura.</strong> Combina tres columnas: la ruptura de RS fue fuerte («Sobre máx. previo» de +2% o más), no es de hoy («Sesiones atrás» de 3 o más) y la RS ya ha cedido un poco («RS vs máx. 250s» entre el 93% y el 98,5%). Cuando se cumplen las tres aparece la etiqueta «N/8», donde N cuenta además cinco condiciones de calidad: rating hoy de 80 o más, precio entre un 2% y un 15% por debajo de su máximo de 250 sesiones (retroceso sano, no extendido ni roto), MACD 4h por debajo de 0 (pausa de corto plazo), volumen seco (las últimas 5 sesiones un 20% o más por debajo de la media de 50, señal de que los vendedores no insisten) y precio a menos de un 3% de la media de 21 sesiones (exponencial) o de la de 50 (zona de soporte habitual). Con 6 o más la etiqueta se resalta. Los umbrales están en la constante <code>PB</code> del archivo index.html.</p>
       <p><strong>Selector de sesión.</strong> En «Líderes de fuerza relativa» y en «Industrias por fuerza relativa» puedes elegir una de las últimas 10 sesiones. La tabla muestra entonces cada columna tal como estaba ese día: rating, máximos de RS, señales de MACD 4h, rendimientos, «Retroceso tras ruptura», etc. Las sesiones anteriores a la primera ejecución con esta función se han recalculado con los precios ajustados disponibles hasta cada día (el universo de acciones es el de hoy); a partir de entonces cada día se guarda tal como salió. Los gráficos y los scans siguen mostrando siempre los datos de hoy.</p>
       <p><strong>Scan · RS alto antes que precio.</strong> Lista las acciones líquidas del país que en las últimas 5 sesiones marcaron un nuevo máximo de RS de 250 sesiones en un día en que el precio no marcaba nuevo máximo. «Pendiente» significa que el precio sigue sin marcar máximo desde entonces; «Confirmado» que el precio ya marcó un nuevo máximo después (se indica hace cuántas sesiones). «RS alto» es hace cuántas sesiones fue el máximo de RS y «Precio vs máx. 250s» cuánto le falta al precio para su máximo.</p>
       <p><strong>Scan · MACD mensual.</strong> El último apartado de la página lista las acciones líquidas del país cuyo histograma del MACD (12, 26, 9) calculado sobre velas mensuales está por debajo de 0. La vela del mes en curso cuenta (como en un gráfico mensual de TradingView), así que el dato puede cambiar hasta que termine el mes. El histograma se muestra en porcentaje del precio y «Meses en negativo» cuenta los meses seguidos con histograma negativo. Solo se evalúan acciones con 40 o más meses de historial.</p>
+      <p><strong>Nivel relevante.</strong> En la lista de líderes, para las acciones con el MACD 4h por debajo de 0, se buscan las velas diarias desde el día en que el histograma pasó a negativo (como máximo 15). Se agrupan sus máximos, mínimos y cierres que coinciden dentro de una tolerancia (del 0,3% al 1% del precio según el ADR) y se muestra el grupo con más velas distintas (mínimo 2). Indica el precio del nivel, la distancia al precio actual y cuántas velas coinciden (por ejemplo, un máximo diario que coincide con el cierre de otra vela, cierres casi iguales o dos máximos casi iguales). ▲ está por encima del precio y ▼ por debajo.</p>
       <p><strong>MACD 4h.</strong> Se calcula el histograma del MACD (12, 26, 9, sobre el cierre) en 4 horas de cada acción y de cada industria (sobre su índice igual ponderado). Si es negativo hoy, la celda muestra «MACD 4h &lt; 0» en gris y desde cuándo. Si además hubo un nuevo máximo de RS (los puntos azules del gráfico de rating, calculados con cierres diarios) en alguna de las últimas ${m.window} sesiones, en un día anterior a aquel en que el histograma pasó a negativo, la etiqueta pasa a ámbar: «MACD 4h ▼ hace N ses.», donde N son las sesiones desde ese cruce («hoy» si cruzó hoy). Es la fase de retroceso tras un máximo de RS. Las barras de 4 h se construyen con velas de 1 h agrupando 4 velas consecutivas desde la apertura de cada sesión; en EEUU coinciden con las de 4 H de TradingView (9:30-13:30 y 13:30-16:00), pero en otras bolsas el reparto de horas puede diferir algo. Si falta el histórico de 1 h de una acción, no se calcula. También está en la lista de líderes, con casillas de filtro y orden por columna.</p>
       <p><strong>RS antes que precio.</strong> Una acción o industria se marca cuando su línea RS hace un nuevo máximo de ${m.lookback} sesiones en un día en que su precio no hace nuevo máximo, y el precio sigue sin hacerlo desde entonces. Es la señal de que la fuerza relativa se adelanta al precio. El texto «RS ▲ hace N ses.» indica hace cuántas sesiones fue el último máximo de RS, y al pasar el ratón se ve cuánto está el precio por debajo de su máximo. Desaparece cuando el precio confirma con su propio nuevo máximo. En la tabla de industrias se calcula con el índice igual ponderado de la industria.</p>
       <p><strong>RS vs máx. 250s</strong> es el RS actual dividido entre el máximo de RS de las últimas ${m.lookback} sesiones (100% = en máximos). <strong>Sobre máx. previo</strong> es cuánto superó el RS a su máximo anterior el día de la ruptura más reciente. El gráfico sectorial cuenta todas las acciones que superan los umbrales mínimos del escáner, sin los filtros que cambies en la tabla.</p>`;
@@ -764,17 +772,20 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"industry", label:"Industria",    str:1},
     {k:"sector",   label:"Sector",       str:1},
     {k:"n",        label:"Acciones",     num:1},
-    {k:"q2",       label:"En lista RS2",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 2 sesiones (hoy o ayer)."},
-    {k:"q5",       label:"En lista RS5",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 5 sesiones."},
-    {k:"q10",      label:"En lista RS10", num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 10 sesiones."},
+    {k:"q1",       label:"RS1",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en la última sesión (hoy)."},
+    {k:"q2",       label:"RS2",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 2 sesiones (hoy o ayer)."},
+    {k:"q3",       label:"RS3",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 3 sesiones."},
+    {k:"q5",       label:"RS5",  num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 5 sesiones."},
+    {k:"q10",      label:"RS10", num:1, tip:"Acciones de esta industria que han hecho un nuevo máximo de RS (250 sesiones) en las últimas 10 sesiones."},
+    {k:"alertS",   label:"Aviso", num:1, tip:"Se activa si las acciones de la industria en RS1 o en RS2 han pasado de 0 a un número mayor que 0 en la última sesión (respecto a la sesión anterior)."},
     {k:"rating",   label:"Rating hoy",   num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre todas las industrias."},
     {k:"hl",        label:"Rating · 20 s", num:1, tip:HLTIP},
+    {k:"__spark__",label:"Tendencia 15 s", tip:"Línea RS de la industria (su precio ÷ el índice de referencia) en las últimas 15 sesiones. Verde: sube, la industria supera al mercado. Rojo: baja."},
     {k:"pw",        label:"Perf. última semana", num:1, tip:PWTIP},
     {k:"p15",        label:"Perf. 15 sesiones", num:1, tip:P15TIP},
     {k:"pb", label:"Retroceso tras ruptura", num:1, tip:PBTIP},
     {k:"leadS",    label:"RS antes que precio", num:1, tip:"Nuevo máximo de RS de la industria (250 sesiones) sin que su precio haya hecho nuevo máximo todavía. Pasa el ratón por la etiqueta para ver cuánto le falta al precio."},
     {k:"macdS",    label:"MACD 4h", num:1, tip:"Histograma del MACD en 4 horas (12, 26, 9) del índice de la industria por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas (últimas 10). Gris «< 0»: sin ese máximo de RS previo. El texto indica desde hace cuántas sesiones es negativo."},
-    {k:"__spark__",label:"Tendencia 60 s", tip:"Línea RS de la industria (su precio ÷ el índice de referencia) en 60 sesiones. Verde: sube, la industria supera al mercado. Rojo: baja."}
   ];
   function ratingBg(v){
     if (v >= 90) return "rgba(61,220,151,.38)";
@@ -804,7 +815,7 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     const a = r.ratings;
     if (!a || a.length < 2) return `<span class="muted">—</span>`;
     const n = a.length;
-    const w = 132, h = 34, pad = 7;
+    const w = 104, h = 34, pad = 7;
     let mn = Math.min(...a), mx = Math.max(...a);
     if (mx - mn < 8) { const c = (mx + mn) / 2; mn = c - 4; mx = c + 4; }
     const X = i => pad + i / (n - 1) * (w - 2 * pad), Y = v => h - pad - (v - mn) / (mx - mn) * (h - 2 * pad);
@@ -822,21 +833,34 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
   }
   function spark(a){
     if (!a || a.length < 2) return "";
-    const w = 80, h = 24, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
+    a = a.slice(-15);
+    const w = 58, h = 24, mn = Math.min(...a), mx = Math.max(...a), rg = (mx - mn) || 1;
     const pts = a.map((v, i) => `${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-mn)/rg*(h-4)).toFixed(1)}`).join(" ");
     const up = a[a.length-1] >= a[0];
     return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="${up ? "#3ddc97" : "#ff7a8a"}" stroke-width="1.6" points="${pts}"/></svg>`;
   }
+  const newRsCell = r => {
+    const out = [];
+    if (r.p1 === 0 && r.q1 > 0) out.push(`RS1 0→${r.q1}`);
+    if (r.p2 === 0 && r.q2 > 0) out.push(`RS2 0→${r.q2}`);
+    return out.length ? `<span class="newrs" title="${esc("En la última sesión pasó de 0 acciones a más de 0: " + out.join(" y ") + ".")}">▲ ${out.join(" · ")}</span>` : `<span class="muted">—</span>`;
+  };
+  const KIND = {H:"máximo", L:"mínimo", C:"cierre"};
+  const lvlCell = r => {
+    if (r.nv == null) return `<span class="muted">—</span>`;
+    const kinds = r.nk.split("").map(k => KIND[k]).join(" + "), up = r.nd >= 0;
+    return `<span class="lvl" title="${esc(`Nivel de ${fmtPrice(r.nv)}: coinciden ${r.nn} velas diarias (${kinds}) mientras el MACD 4h está por debajo de 0. Está un ${nf1.format(Math.abs(r.nd))}% ${up ? "por encima" : "por debajo"} del precio.`)}">${up ? "▲" : "▼"} ${fmtPrice(r.nv)}<br><span class="muted lvl2">${up ? "+" : ""}${nf1.format(r.nd)}% · ${r.nn} velas</span></span>`;
+  };
   const qCell = v => v < 0 ? `<span class="muted">—</span>` : v ? `<span class="pos">${v}</span>` : `<span class="muted">0</span>`;
   function industryRows(){
-    const all = viewInds().map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1], leadS:r.lead ?? 99, macdS:macdKey(r), hl:countHL(r.hr, r.hp), rt:r.rating[r.rating.length-1], pb:pbScore({...r, rt:r.rating[r.rating.length-1]}), q2:r.q2 ?? -1, q5:r.q5 ?? -1, q10:r.q10 ?? -1}));
+    const all = viewInds().map((r, i) => ({...r, _rank:i+1, rank:i+1, ratings:r.rating, rating:r.rating[r.rating.length-1], leadS:r.lead ?? 99, macdS:macdKey(r), hl:countHL(r.hr, r.hp), rt:r.rating[r.rating.length-1], pb:pbScore({...r, rt:r.rating[r.rating.length-1]}), q1:r.q1 ?? -1, q2:r.q2 ?? -1, q3:r.q3 ?? -1, q5:r.q5 ?? -1, alertS:((r.p1 === 0 && r.q1 > 0 ? 2 : 0) + (r.p2 === 0 && r.q2 > 0 ? 1 : 0)), r25:((r.q5 ?? -1) > 0 ? (r.q2 ?? 0) / r.q5 : null), q10:r.q10 ?? -1}));
     const q = state.iq.trim().toLowerCase();
-    const rows = all.filter(r => (!state.iLead || r.lead != null) && (!state.iMacd || r.mr != null) && (!state.iNeg || r.mn > 0) && (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
+    const rows = all.filter(r => (!state.iLead || r.lead != null) && (!state.iMacd || r.mr != null) && (!state.iNeg || r.mn > 0) && (!state.iR25 || r.q5 > 0) && (!state.isec || r.sector === state.isec) && (!q || r.industry.toLowerCase().includes(q)));
     const k = state.iSortKey, dir = state.iSortDir;
     rows.sort((a, b) => {
       const x = k === "rank" ? a._rank : a[k], y = k === "rank" ? b._rank : b[k];
       const c = (typeof x === "string") ? x.localeCompare(y, "es") : (x - y);
-      return (c * dir) || (a._rank - b._rank);
+      return (c * dir) || (k === "r25" ? ((b.q5 - a.q5) || (b.q2 - a.q2)) : 0) || (a._rank - b._rank);
     });
     return rows;
   }
@@ -871,10 +895,10 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="num">${macdCell(a.mn, a.md, a.mr, "la acción")}</td>
         <td class="num"><span class="rt" style="background:${ratingBg(a.rt)}">${a.rt}</span></td>
         <td>${ratingChart(rr)}</td>
+        <td>${spark(a.sp)}</td>
         <td class="num">${perfCell(a.pw)}</td>
         <td class="num">${perfCell(a.p15)}</td>
         <td class="num">${pbCell(pbm(a))}</td>
-        <td>${spark(a.sp)}</td>
       </tr>`;
     }).join("");
     return `<tr class="detail"><td colspan="${colspan}"><div class="dwrap">
@@ -882,17 +906,17 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <button type="button" class="btn sm filt-btn" data-ind="${esc(r.industry)}">Filtrar la lista de líderes por esta industria</button></div>
       <div style="overflow-x:auto"><table class="dtbl"><thead><tr>
         <th class="num">#</th><th>Ticker</th><th>Empresa</th><th class="num">Precio</th>
-        ${th("q2", "En lista RS2", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 2 sesiones.")}
-        ${th("q5", "En lista RS5", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones.")}
-        ${th("q10", "En lista RS10", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones.")}
+        ${th("q2", "RS2", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 2 sesiones.")}
+        ${th("q5", "RS5", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones.")}
+        ${th("q10", "RS10", "✓ si la RS de la acción hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones.")}
         ${th("lead", "RS antes que precio", "La RS de la acción hizo un nuevo máximo sin que su precio haya hecho nuevo máximo todavía.")}
         ${th("macd", "MACD 4h", "Histograma del MACD en 4 horas (12, 26, 9) de la acción por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas (últimas 10). Gris «< 0»: sin ese máximo de RS previo.")}
         <th class="num" title="Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país.">Rating hoy</th>
         <th data-msort="hl" tabindex="0" aria-sort="${ms === "hl" ? "descending" : ms === "hlAsc" ? "ascending" : "none"}" title="${esc(HLTIP)}">Rating · 20 s <span class="ar">${ms === "hl" ? "↓" : ms === "hlAsc" ? "↑" : "↕"}</span></th>
+        <th title="Línea RS de la acción en las últimas 15 sesiones. Verde: sube, supera al mercado. Rojo: baja.">Tendencia 15 s</th>
         <th class="num" title="${esc(PWTIP)}">Perf. última semana</th>
         <th class="num" title="${esc(P15TIP)}">Perf. 15 sesiones</th>
         ${th("pb", "Retroceso tras ruptura", PBTIP)}
-        <th title="Línea RS de la acción en 60 sesiones. Verde: sube, supera al mercado. Rojo: baja.">Tendencia 60 s</th>
       </tr></thead><tbody>${body || `<tr><td colspan="15" class="muted">Sin acciones con historial suficiente.</td></tr>`}</tbody></table></div>
     </div></td></tr>`;
   }
@@ -925,17 +949,20 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td><button type="button" class="indbtn" data-ind="${esc(r.industry)}" aria-expanded="${isOpen}" title="Pulsa para ver las acciones de esta industria"><span class="caret">${isOpen ? "▾" : "▸"}</span>${esc(r.industry)}</button></td>
         <td class="sec" title="${esc(r.sector)}">${esc(r.sector)}</td>
         <td class="num">${r.n}</td>
-        <td class="num">${qCell(r.q2)}</td>
+        <td class="num">${qCell(r.q1)}</td>
+        <td class="num">${qCell(r.q2)}${state.iR25 && r.r25 != null ? ` <span class="muted">(${nf0.format(r.r25 * 100)}%)</span>` : ""}</td>
+        <td class="num">${qCell(r.q3)}</td>
         <td class="num">${qCell(r.q5)}</td>
         <td class="num">${qCell(r.q10)}</td>
+        <td class="num">${newRsCell(r)}</td>
         <td class="num"><span class="rk">${r.rating}</span></td>
         <td>${ratingChart(r)}</td>
+        <td>${spark(r.spark)}</td>
         <td class="num">${perfCell(r.pw)}</td>
         <td class="num">${perfCell(r.p15)}</td>
         <td class="num">${pbCell(r)}</td>
         <td class="num">${leadCell(r.lead, r.dp, "la industria")}</td>
         <td class="num">${macdCell(r.mn, r.md, r.mr, "la industria")}</td>
-        <td>${spark(r.spark)}</td>
       </tr>${isOpen ? membersHtml(r, ncols) : ""}`;
     }).join("");
     if (!rows.length) { $("itbody").innerHTML = `<tr><td colspan="${ICOLS.length}" class="empty">Ninguna industria coincide con la búsqueda.</td></tr>`; }
@@ -947,17 +974,17 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"rank",   label:"#", num:1},
     {k:"name",   label:"Índice", str:1},
     {k:"region", label:"Región", str:1},
-    {k:"q2",     label:"En lista RS2",  num:1, tip:"✓ si la RS del índice (índice ÷ VTI) hizo un nuevo máximo de 250 sesiones en las últimas 2 sesiones."},
-    {k:"q5",     label:"En lista RS5",  num:1, tip:"✓ si la RS del índice hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones."},
-    {k:"q10",    label:"En lista RS10", num:1, tip:"✓ si la RS del índice hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones."},
+    {k:"q2",     label:"RS2",  num:1, tip:"✓ si la RS del índice (índice ÷ VTI) hizo un nuevo máximo de 250 sesiones en las últimas 2 sesiones."},
+    {k:"q5",     label:"RS5",  num:1, tip:"✓ si la RS del índice hizo un nuevo máximo de 250 sesiones en las últimas 5 sesiones."},
+    {k:"q10",    label:"RS10", num:1, tip:"✓ si la RS del índice hizo un nuevo máximo de 250 sesiones en las últimas 10 sesiones."},
     {k:"rating", label:"Rating hoy",    num:1, tip:"Rating RS de hoy, de 1 (peor) a 99 (mejor) entre los índices de todos los países."},
     {k:"hl",     label:"Rating · 20 s", num:1, tip:HLTIP},
+    {k:"__s__",  label:"Tendencia 15 s", tip:"Línea RS del índice (índice ÷ VTI) en las últimas 15 sesiones. Verde: sube. Rojo: baja."},
     {k:"pw",     label:"Perf. última semana", num:1, tip:PWTIP},
     {k:"p15",     label:"Perf. 15 sesiones", num:1, tip:P15TIP},
     {k:"pb", label:"Retroceso tras ruptura", num:1, tip:PBTIP},
     {k:"leadS",  label:"RS antes que precio", num:1, tip:"Nuevo máximo de RS del índice sin que su precio haya hecho nuevo máximo todavía."},
     {k:"macdS",  label:"MACD 4h",       num:1, tip:"Histograma del MACD en 4 horas (12, 26, 9) del índice por debajo de 0. Ámbar «▼»: además hubo un nuevo máximo de RS en sesiones previas. Gris «< 0»: sin ese máximo de RS previo."},
-    {k:"__s__",  label:"Tendencia 60 s", tip:"Línea RS del índice (índice ÷ VTI) en 60 sesiones. Verde: sube. Rojo: baja."}
   ];
   const chkCell = (ago, lim) => ago != null && ago <= lim
     ? `<span class="pos" title="${ago === 0 ? "Nuevo máximo de RS hoy" : "Nuevo máximo de RS hace " + ago + " ses."}">✓</span>` : `<span class="muted">—</span>`;
@@ -1006,12 +1033,12 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
       <td class="num">${chkCell(r.ago, 1)}</td><td class="num">${chkCell(r.ago, 4)}</td><td class="num">${chkCell(r.ago, 9)}</td>
       <td class="num"><span class="rk">${r.rating}</span></td>
       <td>${ratingChart({ratings: r.ratings, hr: r.hr, hp: r.hp, dates: w.dates})}</td>
+      <td>${spark(r.sp)}</td>
       <td class="num">${perfCell(r.pw)}</td>
       <td class="num">${perfCell(r.p15)}</td>
       <td class="num">${pbCell(r, true)}</td>
       <td class="num">${leadCell(r.lead, r.dp, "el índice")}</td>
       <td class="num">${macdCell(r.mn, r.md, r.mr, "el índice")}</td>
-      <td>${spark(r.sp)}</td>
     </tr>`).join("");
   }
 
@@ -1033,9 +1060,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"t", label:"Ticker", str:1}, {k:"n", label:"Empresa", str:1}, {k:"s", label:"Sector", str:1}, {k:"i", label:"Industria", str:1},
     {k:"rt", label:"Rating hoy", num:1, tip:"Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país."},
     {k:"hl", label:"Rating · 20 s", num:1, tip:HLTIP},
+    {k:"__sp", label:"Tendencia 15 s", tip:"Línea RS de la acción (precio ÷ índice de referencia) en las últimas 15 sesiones. Verde: sube, supera al mercado. Rojo: baja."},
     {k:"pw", label:"Perf. última semana", num:1, tip:PWTIP},
     {k:"p15", label:"Perf. 15 sesiones", num:1, tip:P15TIP},
-    {k:"__sp", label:"Tendencia 60 s", tip:"Línea RS de la acción (precio ÷ índice de referencia) en 60 sesiones. Verde: sube, supera al mercado. Rojo: baja."},
     {k:"h", label:"Hist. MACD " + sc.short, num:1, tip:`Histograma del MACD (12, 26, 9) en velas ${sc.velas}, en % del precio para poder compararlo entre acciones. Más negativo = más por debajo de 0.`},
     {k:"m", label:sc.unit + " en negativo", num:1, tip:`${sc.unit} seguidos con el histograma ${sc.tf} por debajo de 0, contando ${sc.cur}. 1 = acaba de pasar a negativo.`},
     {k:"nl", label:"MACD < 0 en", num:1, tip:"En cuántas de las tres listas (M = mensual, S = semanal, D = diario) está la acción con el histograma del MACD por debajo de 0. El aviso ⚠ sale cuando está en 2 o más."}
@@ -1092,9 +1119,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="sec" title="${esc(r.i)}">${esc(r.i || "—")}</td>
         <td class="num">${r.rt == null ? "—" : `<span class="rt" style="background:${ratingBg(r.rt)}">${r.rt}</span>`}</td>
         <td>${ratingChart({ratings: r.r, hr: r.hr, hp: r.hp, dates: state.data.industry_dates})}</td>
+        <td>${spark(r.sp)}</td>
         <td class="num">${perfCell(r.pw)}</td>
         <td class="num">${perfCell(r.p15)}</td>
-        <td>${spark(r.sp)}</td>
         <td class="num neg">${nf2.format(r.h)}%</td>
         <td class="num">${r.m}</td>
         <td class="num">${scanWarn(r)}</td>
@@ -1112,9 +1139,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     {k:"t", label:"Ticker", str:1}, {k:"n", label:"Empresa", str:1}, {k:"s", label:"Sector", str:1}, {k:"i", label:"Industria", str:1},
     {k:"rt", label:"Rating hoy", num:1, tip:"Rating RS de hoy, de 1 a 99, entre todas las acciones líquidas del país."},
     {k:"hl", label:"Rating · 20 s", num:1, tip:HLTIP},
+    {k:"__sp", label:"Tendencia 15 s", tip:"Línea RS de la acción (precio ÷ índice de referencia) en las últimas 15 sesiones. Verde: sube, supera al mercado. Rojo: baja."},
     {k:"pw", label:"Perf. última semana", num:1, tip:PWTIP},
     {k:"p15", label:"Perf. 15 sesiones", num:1, tip:P15TIP},
-    {k:"__sp", label:"Tendencia 60 s", tip:"Línea RS de la acción (precio ÷ índice de referencia) en 60 sesiones. Verde: sube, supera al mercado. Rojo: baja."},
     {k:"d", label:"RS alto", num:1, tip:"Hace cuántas sesiones marcó el nuevo máximo de RS (de 250 sesiones) en un día sin nuevo máximo de precio. 0 = hoy."},
     {k:"dp", label:"Precio vs máx. 250s", num:1, tip:"Distancia del precio a su máximo de 250 sesiones. Cuanto más cerca de 0%, menos le falta para marcar máximo."},
     {k:"e", label:"Estado", num:1, tip:"Pendiente: el precio todavía no ha marcado un nuevo máximo desde el máximo de RS. Confirmado: el precio ya marcó un nuevo máximo después."}
@@ -1168,9 +1195,9 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
         <td class="sec" title="${esc(r.i)}">${esc(r.i || "—")}</td>
         <td class="num">${r.rt == null ? "—" : `<span class="rt" style="background:${ratingBg(r.rt)}">${r.rt}</span>`}</td>
         <td>${ratingChart({ratings: r.r, hr: r.hr, hp: r.hp, dates: state.data.industry_dates})}</td>
+        <td>${spark(r.sp)}</td>
         <td class="num">${perfCell(r.pw)}</td>
         <td class="num">${perfCell(r.p15)}</td>
-        <td>${spark(r.sp)}</td>
         <td class="num">${when}</td>
         <td class="num">${r.dp == null ? "—" : nf2.format(r.dp) + "%"}</td>
         <td class="num">${estado}</td>
@@ -1333,6 +1360,12 @@ label.chk input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer
     $("f-pb").addEventListener("change", e => { state.pbOnly = e.target.checked; renderBody(); });
     $("i-lead").addEventListener("change", e => { state.iLead = e.target.checked; renderIndustries(); });
     $("i-macd").addEventListener("change", e => { state.iMacd = e.target.checked; renderIndustries(); });
+    $("i-r25").addEventListener("change", e => {
+      state.iR25 = e.target.checked;
+      if (state.iR25) { state.iPrev = [state.iSortKey, state.iSortDir]; state.iSortKey = "r25"; state.iSortDir = -1; }
+      else if (state.iPrev) { [state.iSortKey, state.iSortDir] = state.iPrev; state.iPrev = null; }
+      renderIndustries();
+    });
     $("i-neg").addEventListener("change", e => { state.iNeg = e.target.checked; renderIndustries(); });
     $("f-sec").addEventListener("change", e => { state.sector = e.target.value; renderBody(); });
     $("f-q").addEventListener("input", e => { state.q = e.target.value; renderBody(); });
